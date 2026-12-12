@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en" data-look="stage">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matt Schick Productions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --azure: #00A8FF;
+    --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  html[data-look="stage"] { --bg: #0B0B0E; --bg2: #16161B; --fg: #FFFFFF; --muted: rgba(255,255,255,.55); --bracket: var(--azure); --glass: rgba(30,30,36,.62); --line: rgba(255,255,255,.14); }
+  html[data-look="blue"]  { --bg: #69B4FA; --bg2: #7DBFFB; --fg: #FFFFFF; --muted: rgba(255,255,255,.8);  --bracket: #FFFFFF;   --glass: rgba(40,110,190,.42); --line: rgba(255,255,255,.35); }
+  html[data-look="paper"] { --bg: #F3EEE4; --bg2: #FBF8F2; --fg: #1A1714; --muted: rgba(26,23,20,.55);   --bracket: var(--azure); --glass: rgba(255,252,246,.7); --line: rgba(26,23,20,.14); }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--fg); transition: background-color .6s ease, color .6s ease; }
+  body { font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+
+  /* Header */
+  .top {
+    position: fixed; inset: 0 0 auto 0; z-index: 20; height: 76px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(20px, 4vw, 48px);
+    opacity: 0; transform: translateY(-8px); transition: opacity 1s ease .6s, transform 1s cubic-bezier(.2,.8,.2,1) .6s;
+  }
+  .ready .top { opacity: 1; transform: none; }
+  .top::before { content: ""; position: absolute; inset: 0 0 -40px 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--bg) 35%, transparent); opacity: var(--veil, 0); }
+  .mark { display: flex; align-items: center; gap: 12px; color: var(--fg); text-decoration: none; }
+  .mark .mono {
+    width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--fg);
+    display: grid; place-items: center; font: 500 15px/1 var(--serif); letter-spacing: .02em;
+  }
+  .mark .word { font: 600 11px/1.25 var(--sans); letter-spacing: .26em; text-transform: uppercase; }
+  .mark .word span { display: block; font-weight: 400; letter-spacing: .42em; color: var(--muted); }
+  nav { display: flex; gap: clamp(18px, 3vw, 36px); }
+  nav a { color: var(--fg); text-decoration: none; font: 500 14px/1 var(--sans); letter-spacing: .02em; position: relative; padding: 6px 0; }
+  nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  nav a:hover::after { transform: scaleX(1); }
+
+  /* The scroll track: a tall section with a sticky stage inside */
+  .track { position: relative; }
+  .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .spot { position: absolute; inset: 0; pointer-events: none; transition: opacity .6s ease;
+    background: radial-gradient(60% 55% at 50% 50%, var(--bg2) 0%, transparent 70%); }
+  .grain { position: absolute; inset: -50%; pointer-events: none; opacity: .05; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  html[data-look="stage"] .grain { opacity: .07; }
+
+  /* The line and its brackets */
+  .company { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  .company h1 { font: 400 clamp(40px, 6.4vw, 104px)/1.08 var(--serif); letter-spacing: -.012em; text-align: center; white-space: nowrap; color: var(--fg); }
+  .company h1 .w { display: inline-block; opacity: 0; will-change: transform, opacity; }
+  .company h1 em { font-style: italic; }
+  .company h1 .nb { display: none; }
+  @media (max-width: 700px) { .company h1 { font-size: clamp(38px, 12vw, 64px); } .company h1 .nb { display: inline; } }
+  .bracket { position: absolute; top: 50%; overflow: visible; opacity: 0; }
+  .bracket path { fill: none; stroke: var(--bracket); stroke-width: 2.5; stroke-linecap: square; vector-effect: non-scaling-stroke; }
+
+  /* The opening words */
+  .intro { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+    font: 400 clamp(30px, 4vw, 56px)/1 var(--serif); letter-spacing: -.005em; color: var(--fg); opacity: 0; }
+
+  /* Scroll cue */
+  .cue { position: absolute; left: 50%; bottom: 34px; width: 1.5px; height: 46px; transform: translateX(-50%); background: var(--line); overflow: hidden; opacity: 0; transition: opacity 1s ease 3s; }
+  .ready .cue { opacity: 1; }
+  .cue::after { content: ""; position: absolute; left: 0; top: -40%; width: 100%; height: 40%; background: var(--fg); animation: cue 2.2s cubic-bezier(.6,0,.2,1) infinite; }
+  @keyframes cue { 0% { top: -40%; } 70%, 100% { top: 100%; } }
+
+  /* After the wall */
+  .after { min-height: 70vh; display: grid; place-items: center; text-align: center; padding: 120px 24px 140px; gap: 28px; position: relative; z-index: 2; background: var(--bg); }
+  .after h2 { font: 400 clamp(30px, 4vw, 56px)/1.15 var(--serif); }
+  .after .cta { display: inline-block; margin-top: 28px; padding: 16px 30px; border-radius: 999px; background: var(--fg); color: var(--bg); text-decoration: none; font: 600 15px/1 var(--sans); letter-spacing: .02em; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .after .cta:hover { transform: translateY(-2px) scale(1.03); }
+  .after small { display: block; margin-top: 56px; color: var(--muted); font-size: 13px; letter-spacing: .04em; }
+
+  /* Draft controls (for review only; not part of the design) */
+  .draft {
+    position: fixed; right: 18px; bottom: 18px; z-index: 30; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid var(--line); font: 500 12px/1 var(--sans); color: var(--fg); box-shadow: 0 10px 40px rgba(0,0,0,.18);
+  }
+  .draft .row { display: flex; align-items: center; gap: 8px; }
+  .draft .lab { width: 52px; color: var(--muted); }
+  .seg { display: flex; background: var(--line); border-radius: 10px; padding: 2px; position: relative; }
+  .seg button { appearance: none; border: 0; background: transparent; color: var(--fg); font: inherit; padding: 7px 10px; border-radius: 8px; cursor: pointer; transition: background-color .25s ease, transform .15s ease; }
+  .seg button:active { transform: scale(.94); }
+  .seg button[aria-pressed="true"] { background: var(--bg); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .draft .count { display: flex; justify-content: space-between; color: var(--muted); padding: 2px 2px 0; }
+  .draft .count b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Video mode (?video): the animation alone, for rendering to a clip */
+  html.video .top, html.video .draft, html.video .cue, html.video .after { display: none !important; }
+  html.video, html.video body { overflow: hidden; }
+  html.video body { background: #000; }
+  html.video .track { height: auto !important; }
+  html.video .stage { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: var(--bg); }
+  .tweak { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; gap: 10px; padding: 14px 18px 16px;
+    background: rgba(18,18,22,.92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #fff;
+    font: 500 12px/1.2 var(--sans); border-top: 1px solid rgba(255,255,255,.1); }
+  .tweak .bar { display: flex; align-items: center; gap: 12px; }
+  .tweak button { appearance: none; border: 0; border-radius: 9px; padding: 8px 14px; background: #fff; color: #111; font: 600 12px/1 var(--sans); cursor: pointer; transition: transform .15s ease; }
+  .tweak button:active { transform: scale(.94); }
+  .tweak button.ghost { background: rgba(255,255,255,.12); color: #fff; }
+  .tweak .scrub { flex: 1; }
+  .tweak .time { font-variant-numeric: tabular-nums; min-width: 120px; text-align: right; color: rgba(255,255,255,.75); }
+  .tweak .knobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 18px; }
+  .tweak label { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; color: rgba(255,255,255,.7); }
+  .tweak label b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tweak label input { grid-column: 1 / -1; width: 100%; accent-color: #00A8FF; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 640px) {
+    nav { display: none; }
+    .draft { left: 12px; right: 12px; bottom: 12px; }
+    .draft .lab { width: 44px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#" title="Placeholder for Matt's logo (the logo is still being designed)">
+    <span class="mono">MSP</span>
+    <span class="word">Matt Schick<span>Productions</span></span>
+  </a>
+  <nav>
+    <a href="#">Work</a><a href="#">About</a><a href="#contact">Contact</a>
+  </nav>
+</header>
+
+<section class="track" id="track">
+  <div class="stage" id="stage">
+    <div class="spot"></div>
+    <canvas id="wall" aria-hidden="true"></canvas>
+    <div class="grain"></div>
+    <div class="intro" id="intro">Clients include</div>
+    <div class="company" id="company">
+      <svg class="bracket" id="bl" aria-hidden="true"><path id="blp"/></svg>
+      <svg class="bracket" id="br" aria-hidden="true"><path id="brp"/></svg>
+      <h1 id="line"><span class="w">You’ll</span> <span class="w">be</span> <span class="w">in</span><br class="nb"> <em class="w">good</em> <em class="w">company</em></h1>
+    </div>
+    <div class="cue" id="cue" aria-hidden="true"></div>
+    <ul class="sr" id="clients"></ul>
+  </div>
+</section>
+
+<section class="after" id="contact">
+  <div>
+    <h2>Let’s make the next one.</h2>
+    <a class="cta" href="#">Get in touch</a>
+    <small>Matt Schick Productions · New York City</small>
+  </div>
+</section>
+
+<div class="draft" id="draft" aria-label="Draft controls">
+  <div class="row"><span class="lab">Layout</span>
+    <div class="seg" data-key="layout">
+      <button data-v="hex" title="Brick rows: opens on 7 (one plus 6 around it), then 19, 37, 61, 91, then the rest">Honeycomb</button>
+      <button data-v="square" title="Square rings: opens on 9 (one plus 8 around it), then 25, 49, 81, then the rest">Square</button>
+    </div></div>
+  <div class="row"><span class="lab">Look</span>
+    <div class="seg" data-key="look">
+      <button data-v="stage" title="White logos on a dark stage, azure brackets">Stage</button>
+      <button data-v="blue" title="White logos on the blue from Matt's own logo layout">Matt’s blue</button>
+      <button data-v="paper" title="Ink on paper, the working look of the logo project">Paper</button>
+    </div></div>
+  <div class="count"><span>On screen</span><span><b id="count">1</b> logos</span></div>
+</div>
+
+<script src="logos.js"></script>
+<script>
+(() => {
+  'use strict';
+  // One logo per brand, never twice. siriusxm.png is SiriusXM's other logo; Matt's own layout uses sirius.png.
+  const SKIP = new Set(['siriusxm']);
+  const LOGOS = window.LOGOS.filter(l => !SKIP.has(l.id));
+  const byId = Object.fromEntries(LOGOS.map(l => [l.id, l]));
+  const CENTER = 'disney';
+  // Inner rings get the biggest names first; the rest follow in a fixed shuffled order.
+  const PRIORITY = [
+    'google','amazon','apple','sony','salesforce','ibm',
+    'walmart','deloitte','linkedin','adobe','comcast','citi','ebay','peloton','bankofamerica','accenture','geico','sirius',
+    'volvo','subway','fidelity','prudential','zillow','cartoonnetwork','unitednations','tonys','abc','trutv','coinbase','pwc',
+    'novartis','bayer','genentech','sanofi','hitachi','experian'
+  ].filter(id => byId[id] && id !== CENTER);
+  const rest = LOGOS.map(l => l.id).filter(id => id !== CENTER && !PRIORITY.includes(id));
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const ORDER = PRIORITY.concat(rest);           // every other logo, each exactly once
+  document.getElementById('clients').innerHTML = [CENTER].concat(ORDER).map(id => `<li>${byId[id].name}</li>`).join('');
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const W = 1, H = 0.6;                          // one cell, in world units
+  const HOLD = 160;                              // how long the finished line stays put, in percent of a screen
+  const state = { layout: 'hex', look: 'stage' };
+  const COLORS = { stage: { fg: [255, 255, 255], acc: [0, 168, 255] }, blue: { fg: [255, 255, 255], acc: [255, 255, 255] }, paper: { fg: [26, 23, 20], acc: [0, 168, 255] } };
+  let STAGES = 7, WALL = 5, fullRings = 5;       // stage 0: centre + first ring; then a ring a stage; WALL: the rest; last: the zoom
+  const hash = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+
+  // ---------- easing ----------
+  const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+  const smooth = t => t * t * (3 - 2 * t);
+  const outCubic = t => 1 - Math.pow(1 - t, 3);
+  const outBack = t => { if (reduce) return outCubic(t); const c1 = 1.55, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  const inOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const outBackK = (t, c1) => { const c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  const inOutQuart = t => t < .5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+
+  // ---------- images ----------
+  let dirty = true;
+  const sets = {};
+  function imageSet(kind) {
+    if (sets[kind]) return sets[kind];
+    const s = {};
+    for (const l of LOGOS) {
+      const im = new Image(), url = `logos/${kind}/${l.id}.png`; let tries = 0;
+      im.decoding = 'async';
+      im.onload = () => { dirty = true; };
+      im.onerror = () => { if (tries++ < 4) setTimeout(() => { im.src = `${url}?retry=${tries}`; }, 300 * tries); };
+      im.src = url; s[l.id] = im;
+    }
+    return (sets[kind] = s);
+  }
+  const lookInk = () => state.look === 'paper' ? 'ink' : 'white';
+
+  const canvas = document.getElementById('wall'), ctx = canvas.getContext('2d');
+
+  // ---------- sizes ----------
+  function logoSize(l, center) {
+    const area = center ? 0.125 : 0.105;
+    const thin = Math.min(1.3, Math.max(0.85, Math.pow(0.3 / Math.max(l.cover, 0.05), 0.3)));
+    let w = Math.sqrt(area * l.ar) * thin, h = w / l.ar;
+    const k = Math.min(1, 0.74 / w, (center ? 0.42 : 0.36) / h);
+    return [w * k, h * k];
+  }
+
+  // ---------- layout ----------
+  let cells = [], target = null, vw = 0, vh = 0, dpr = 1;
+  const ringOf = {
+    hex: (q, r) => (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2,
+    square: (i, j) => Math.max(Math.abs(i), Math.abs(j))
+  };
+  function lattice(R) {
+    const out = [];
+    for (let a = -R * 2; a <= R * 2; a++) for (let b = -R; b <= R; b++) {
+      let x, y, ring;
+      if (state.layout === 'hex') { ring = ringOf.hex(a, b); x = (a + b / 2) * W; y = b * H; }
+      else { if (Math.abs(a) > R) continue; ring = ringOf.square(a, b); x = a * W; y = b * H; }
+      if (ring > R) continue;
+      let ang = Math.atan2(y / H, x / W) + Math.PI / 2; ang = ((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      out.push({ x, y, ring, frac: ang / (2 * Math.PI) });
+    }
+    return out;
+  }
+  function build() {
+    const raw = lattice(16);
+    const total = 1 + ORDER.length;              // the centre and every other logo, each once
+    const per = {}; for (const c of raw) per[c.ring] = (per[c.ring] || 0) + 1;
+    // Whole rings while they last; the logos left over go evenly round the next ring.
+    let used = 0, Rf = -1;
+    while (per[Rf + 1] && used + per[Rf + 1] <= total) used += per[++Rf];
+    const inner = raw.filter(c => c.ring <= Rf).sort((p, q) => p.ring - q.ring || p.frac - q.frac);
+    const next = raw.filter(c => c.ring === Rf + 1).sort((p, q) => p.frac - q.frac), left = total - used;
+    const pick = new Set(); for (let i = 0; i < left; i++) pick.add(next[Math.floor(i * next.length / left)]);
+    const extras = next.filter(c => pick.has(c));
+    extras.forEach(c => { c.extra = true; });
+    // In the video only: repeats fill the rest of the honeycomb out past the screen edges, popping in during the last
+    // split second of the rush, as the dive starts, in the faded edges. The page has none.
+    const fill = VIDEO ? raw.filter(c => c.ring > Rf && !pick.has(c)).sort((p, q) => p.ring - q.ring || p.frac - q.frac) : [];
+    const outer = fill.length ? Math.max(...fill.map(c => c.ring)) : 1;
+    fill.forEach(c => { c.extra = true; c.dup = true; c.dupK = (c.ring - Rf - 1) / Math.max(1, outer - Rf - 1); });
+    // The logo the last scroll dives into: on the centre line, two rings straight below the centre logo.
+    target = inner.filter(c => c.ring === 2 && c.y > 0).sort((p, q) => Math.abs(p.x) - Math.abs(q.x) || p.y - q.y)[0];
+    let n = 0;
+    const placed = {};                              // where each logo already sits, so a repeat lands far from its others
+    cells = inner.concat(extras, fill).map((c, i) => {
+      c.rnd = hash(i + 1); c.r2 = hash(i + 1001); c.r3 = hash(i + 2002); c.r4 = hash(i + 3003);
+      if (c.ring === 0) c.id = CENTER;
+      else if (!c.dup) c.id = ORDER[n++];
+      else {
+        let best = null, bestD = -1;
+        for (const id of ORDER) {
+          let dmin = 1e9;
+          for (const q of placed[id]) { const dx = (q.x - c.x) / W, dy = (q.y - c.y) / H; dmin = Math.min(dmin, dx * dx + dy * dy); }
+          if (dmin > bestD) { bestD = dmin; best = id; }
+        }
+        c.id = best;
+      }
+      (placed[c.id] = placed[c.id] || []).push(c);
+      [c.w, c.h] = logoSize(byId[c.id], c.ring === 0);
+      return c;
+    });
+    // The opening: the centre logo first, then the first ring in a shuffled order, on a steady beat.
+    // A true shuffle of the first ring (seeded, so every render matches), redrawn until no two neighbouring logos pop
+    // back to back and no jump repeats: no clockwise or counterclockwise run can read.
+    const ring1 = cells.filter(c => c.ring === 1).sort((p, q) => p.frac - q.frac), m = ring1.length;
+    let order = ring1.map((_, i) => i), sd = 11;
+    const rand = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let tries = 0; tries < 500; tries++) {
+      for (let i = m - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      let ok = true;
+      for (let i = 1; i < m; i++) {
+        const d = Math.abs(order[i] - order[i - 1]); if (d === 1 || d === m - 1) { ok = false; break; }
+        // and never the same jump round the ring twice running (that reads as a rotation too)
+        if (i > 1 && (order[i] - order[i - 1] + m) % m === (order[i - 1] - order[i - 2] + m) % m) { ok = false; break; }
+      }
+      if (ok) break;
+    }
+    const first = cells.filter(c => c.ring === 0).concat(order.map(i => ring1[i]));
+    let d = FIRST;
+    for (const c of first) { c.delay = d; d += BEAT; }
+    introEnd = d + POP + 0.2;
+    fullRings = Rf; WALL = Rf; STAGES = Rf + 2;
+  }
+
+  // ---------- camera ----------
+  let scales = [];
+  function fit(k) {
+    const availW = vw * 0.9, availH = (vh - 150) * 0.94;
+    return Math.min(availW / (2 * (k * W + 0.4)), availH / (2 * (k * H + 0.26)));
+  }
+  function measure() {
+    // The stage's own height (100svh) rather than the window's, so Safari's toolbar sliding away on iPhone changes nothing.
+    vw = VIDEO ? 1920 : innerWidth; vh = VIDEO ? 1080 : (document.getElementById('stage').clientHeight || innerHeight);
+    dpr = VIDEO ? (+new URLSearchParams(location.search).get('dpr') || 1) : Math.min(2, devicePixelRatio || 1);   // dpr=2: a 4K render
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+    build();
+    scales = [];
+    for (let k = 0; k < WALL; k++) scales[k] = fit(k + 1) * (k === 0 ? 0.86 : 1);
+    // The wall: every logo on screen at once.
+    let m = 0;
+    for (const c of cells) if (!c.dup) m = Math.max(m, (Math.abs(c.x) + c.w / 2) * 2 / (vw * 0.97), (Math.abs(c.y) + c.h / 2) * 2 / ((vh - 110) * 0.97));
+    scales[WALL] = Math.min(1 / m, scales[WALL - 1]);
+    // The end: pulled back so plenty of the wall stays in view around the line.
+    scales[WALL + 1] = vw * (vw < 700 ? 0.62 : 0.186) / W;   // pulled back: three rows and columns, the outer ones cut off at the edges
+    for (let k = WALL - 1; k >= 0; k--) scales[k] = Math.max(scales[k], scales[k + 1]);
+    // 110% of a screen of scroll per stage, then a long hold on the ending before the page moves on.
+    track.style.height = `${(STAGES - 1) * 110 + 100 + HOLD}vh`;
+    layoutCompany();
+  }
+  let camOverride = null, zOverride = null;    // the video drives the camera and the dive itself (null on the scroll page)
+  let camK = 1;                                   // the video's slow breathing move on top of the stages (1 on the scroll page)
+  function camera(s) {
+    const i = Math.min(STAGES - 2, Math.floor(s)), f = s - i;
+    let scale = Math.exp(Math.log(scales[i]) * (1 - f) + Math.log(scales[i + 1]) * f);
+    if (i < STAGES - 2) {
+      // Through the rings, one smooth curve (Hermite on the log of each stage's zoom) instead of straight pieces,
+      // so the camera's speed never snaps where one ring's zoom meets the next.
+      const L = k => Math.log(scales[Math.max(0, Math.min(STAGES - 2, k))]);
+      // Monotone (never bulges past a stage and back): flat where a step has no zoom or the direction turns, and no
+      // steeper than three times the smaller neighbouring step; flat into the full wall.
+      const tan = k => {
+        if (k <= 0) return L(1) - L(0);
+        if (k >= STAGES - 2) return 0;
+        const a = L(k) - L(k - 1), b = L(k + 1) - L(k);
+        if (a * b <= 0) return 0;
+        const m = (a + b) / 2, cap = 3 * Math.min(Math.abs(a), Math.abs(b));
+        return Math.sign(m) * Math.min(Math.abs(m), cap);
+      };
+      const h00 = 2 * f ** 3 - 3 * f ** 2 + 1, h10 = f ** 3 - 2 * f ** 2 + f, h01 = -2 * f ** 3 + 3 * f ** 2, h11 = f ** 3 - f ** 2;
+      scale = Math.exp(h00 * L(i) + h10 * tan(i) + h01 * L(i + 1) + h11 * tan(i + 1));
+      return { scale: scale * camK, x: 0, y: 0 };
+    }
+    // Zooming into the target logo: it slides to the middle of the screen while everything else rushes past.
+    const left = scales[i] * (1 - smooth(f)) / scale;
+    return { scale: scale * camK, x: target.x * (1 - left), y: target.y * (1 - left) };
+  }
+
+  // ---------- scroll ----------
+  const track = document.getElementById('track');
+  function targetStage() {
+    const top = track.getBoundingClientRect().top;
+    const unit = track.offsetHeight / ((STAGES - 1) * 110 + 100 + HOLD) * 110;   // one stage of scroll, in the track's own units
+    const p = clamp(-top / unit, 0, STAGES - 1);
+    const i = Math.min(STAGES - 2, Math.floor(p)), f = p - i;
+    if (i === STAGES - 2) return i + inOutQuart(clamp((f - 0.15) / 0.6));   // the last scroll: one quick zoom
+    return i + inOut(clamp((f - 0.22) / 0.78));                             // hold each stage, then move
+  }
+
+  // ---------- the opening ----------
+  let FIRST = reduce ? 0.5 : 0.95, POP = reduce ? 0.2 : 0.45, BEAT = reduce ? 0.05 : 0.17;
+  let CHAOS = reduce ? 0 : 0.6;
+  let END_DIM = 0;                                // video only: extra fade on the other logos at the end, darkest round the line
+  let FLOW_FROM = 99, FILL0 = null, FILLD = 0.8;   // video only: the swell's first ring; when and how long the full page fills                            // video only: the first ring of the smooth expansion (after the paused rings)                  // 0 = every logo lands the same way; 1 = scattered, twisting, uneven bounces
+  let introEnd = 3, t0 = 0;
+  const introText = document.getElementById('intro');
+  let videoT = null;                             // set in video mode: the clock is the frame time, not the wall clock
+  const elapsed = () => videoT !== null ? videoT : t0 ? (performance.now() - t0) / 1000 : 0;
+  function reveal(c, s) {
+    if (c.ring <= 1) return t0 ? clamp((elapsed() - c.delay) / POP) : 0;
+    // More chaos spreads each ring's pops wider across its moment.
+    const spread = 0.4 + 0.35 * CHAOS;
+    // In the smooth expansion each ring's pops start early and scatter into the next ring's: one chaotic swell.
+    // (the swell's first ring starts on time, so the last paused ring keeps its beat)
+    if (c.ring >= FLOW_FROM && !c.dup) return clamp((s - (c.ring - 2) + (c.ring > FLOW_FROM ? 0.45 : 0) - c.rnd * 1.15) / 0.3);
+    if (c.ring <= fullRings) return clamp((s - (c.ring - 2) - c.rnd * spread) / (1 - spread));
+    // The outer fill ripples outward while the last real logos are still landing, so the wall opens straight into a
+    // full page (no pause on a finished honeycomb); the dive takes it off screen moments later.
+    if (c.dup) {
+      // The full page fills on its own clock, rippling outward ring by ring (video only).
+      if (FILL0 !== null && videoT !== null) return clamp((videoT - FILL0 - (0.75 * c.dupK + 0.25 * c.rnd) * FILLD * 0.72) / (FILLD * 0.28));
+      return clamp((s - (WALL - 1) - 0.25 - c.dupK * 0.5 - c.rnd * 0.1) / 0.15);
+    }
+    return clamp((s - (WALL - 1) - c.rnd * spread * 0.7) / (1 - spread * 0.7));
+  }
+  function drawIntro(s) {
+    const el = elapsed();
+    // In fast, gone just as the centre logo lands.
+    const on = smooth(clamp((el - 0.05) / 0.3)), off = smooth(clamp((el - FIRST + 0.2) / 0.3));
+    const a = on * (1 - off) * (1 - clamp(s * 3));
+    introText.style.opacity = a.toFixed(3);
+    introText.style.transform = `translate(-50%, -50%) scale(${(1 + off * 0.06).toFixed(4)})`;
+    introText.style.filter = off > 0 && off < 1 ? `blur(${(off * 6).toFixed(2)}px)` : 'none';
+  }
+
+  // ---------- draw ----------
+  const topBar = document.querySelector('.top');
+  const cue = document.getElementById('cue'), countEl = document.getElementById('count');
+  let shown = 0, drift = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, last = 0;
+  const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+
+  // ---------- the line: once the zoom lands, the logo hands over to the brackets, played by the clock ----------
+  const company = document.getElementById('company'), line = document.getElementById('line');
+  const words = [...line.querySelectorAll('.w')];
+  const bl = document.getElementById('bl'), br = document.getElementById('br');
+  let textW = 0, textH = 0, bw = 0, bh = 0, gap = 0, openT = 0, opening = false;
+  const softBack = t => { if (reduce) return outCubic(t); const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  function layoutCompany() {
+    // A cheat: the line is about two cells wide at the final zoom (brackets included), so it reads,
+    // and the logos either side of it in its row ease outward to make room.
+    line.style.fontSize = '';
+    const fs0 = parseFloat(getComputedStyle(line).fontSize) || 60;
+    const cell = vw < 700 ? vw * 0.9 : vw * 0.457; // the line keeps its size whatever the final zoom
+    line.style.fontSize = `${clamp(fs0 * cell / (line.offsetWidth + 1.7 * fs0), 20, 120).toFixed(1)}px`;
+    textW = line.offsetWidth; textH = line.offsetHeight;
+    const fs = parseFloat(getComputedStyle(line).fontSize) || 60;
+    bh = Math.round(textH + fs * 0.95); bw = Math.round(Math.max(14, fs * 0.3));
+    gap = Math.round(Math.min(Math.max(16, fs * 0.55), (vw - textW) / 2 - bw - 14));
+    for (const [svg, id, left] of [[bl, 'blp', true], [br, 'brp', false]]) {
+      svg.setAttribute('width', bw); svg.setAttribute('height', bh); svg.setAttribute('viewBox', `0 0 ${bw} ${bh}`);
+      svg.style.marginTop = `${-bh / 2}px`;
+      const path = document.getElementById(id);
+      path.setAttribute('d', left ? `M ${bw} 1.5 H 1.5 V ${bh - 1.5} H ${bw}` : `M 0 1.5 H ${bw - 1.5} V ${bh - 1.5} H 0`);
+      const len = path.getTotalLength(); path.style.strokeDasharray = len; path.dataset.len = len;
+    }
+  }
+  // The brackets appear closed in the middle of the target logo and sweep outward: where they pass, the logo
+  // is wiped away and the words show through.
+  const openOf = o => softBack(clamp((o - 0.08) / 0.62));
+  function drawCompany(o) {
+    const draw = inOut(clamp(o / 0.15));
+    const spread = (textW / 2 + gap) * openOf(o);
+    bl.style.opacity = br.style.opacity = clamp(o * 14).toFixed(3);
+    bl.style.left = `${textW / 2 - spread - bw}px`;
+    br.style.left = `${textW / 2 + spread}px`;
+    for (const id of ['blp', 'brp']) { const path = document.getElementById(id); path.style.strokeDashoffset = (1 - draw) * path.dataset.len; }
+    const edge = Math.max(0, textW / 2 - spread);
+    line.style.clipPath = `inset(-0.6em ${edge.toFixed(1)}px -0.6em ${edge.toFixed(1)}px)`;
+    for (const w of words) w.style.opacity = o > 0 ? '1' : '0';
+  }
+
+  function render() {
+    const s = shown, cam = camOverride || camera(s), scale = cam.scale;
+    const imgs = imageSet(lookInk());
+    const z = zOverride !== null ? zOverride : clamp(s - WALL);   // the final zoom
+    const still = 1 - smooth(clamp(z * 3));      // pointer drift fades out so the line lands dead centre
+    const cx = vw / 2 + drift.x * 14 * still, cy = vh / 2 + (drift.y * 10 + 8) * still;
+    const fadeRest = 1 - smooth(clamp((z - 0.5) / 0.4)) * 0.72;   // the rest stays, dimmed, around the line
+    // A cheat for the end (desktop): logos drawn up to 25% bigger than the pulled-back camera shows them, so more of
+    // them fit in the frame at the same apparent size, packed tighter.
+    const boost = vw < 700 ? 1 : 1 + 0.25 * smooth(z);
+    // Where the brackets have swept, on screen: the line rides the zoom at this size.
+    const k = Math.min(1.12, scale / scales[STAGES - 1]);
+    const wipe = (textW / 2 + gap) * openOf(openT) * k;
+    const room = Math.max(0, (textW / 2 + gap + bw) * k + 22 - (W - 0.37 * W * boost) * scale) * clamp(openOf(openT));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    let count = 0, tx = vw / 2, ty = vh / 2;
+    for (const c of cells) {
+      const t = reveal(c, s);
+      if (t <= 0) continue;
+      // Each logo flies in from its own direction with its own bounce and a twist that settles; CHAOS scales all three.
+      const settle = 1 - outCubic(t), ang = c.r2 * Math.PI * 2;
+      const e = reduce ? outCubic(t) : outBackK(t, 1.55 + (c.r4 - 0.5) * 2.2 * CHAOS), p = 0.86 + 0.14 * outCubic(t);
+      const jx = Math.cos(ang) * 0.35 * W * CHAOS * settle, jy = Math.sin(ang) * 0.35 * H * CHAOS * settle;
+      const rot = c === target ? 0 : (c.r3 - 0.5) * 0.5 * CHAOS * settle;
+      let x = cx + (c.x * p + jx - cam.x) * scale; const y = cy + (c.y * p + jy - cam.y) * scale;
+      if (room > 0 && c !== target && Math.abs(c.y - target.y) < 1e-6) {
+        // Only the line's nearest neighbours move the full way; the next ones move less, so they stay in frame at the
+        // edges instead of leaving gaps.
+        const step = Math.round(Math.abs(c.x - target.x) / W);
+        x += Math.sign(c.x - target.x) * room * (step <= 1 ? 1 : step === 2 ? 0.72 : 0.5);
+      }
+      const sz = (0.5 + 0.5 * e) * scale * boost, w = c.w * sz, h = c.h * sz;
+      if (x + w / 2 < 0 || x - w / 2 > vw || y + h / 2 < 0 || y - h / 2 > vh) continue;
+      const edge = Math.min(x, vw - x, y - (VIDEO ? 0 : 60), vh - y);
+      const band = (0.22 - 0.12 * smooth(z)) * Math.min(vw, vh);   // a soft fade toward every edge, lighter at the end
+      let a = clamp(t * 1.8) * smooth(clamp((edge + 20) / band));
+      if (END_DIM > 0 && c !== target) {
+        // A further fade at the end plus a soft gradient: darkest right round the line, easing off toward the edges.
+        const e2 = smooth(clamp((z - 0.6) / 0.4)), dx = (x - vw / 2) / (vw * 0.5), dy = (y - vh / 2) / (vh * 0.5);
+        const near = 1 - smooth(clamp(Math.sqrt(dx * dx + dy * dy)));
+        a *= 1 - e2 * END_DIM * (1 + 1.4 * near);
+      }
+      if (c === target) { tx = x; ty = y; a *= 1 - smooth(clamp((openT - 0.6) / 0.3)); } else a *= fadeRest;
+      if (a <= 0.01) continue;
+      const im = imgs[c.id]; if (!im.complete || !im.naturalWidth) continue;
+      if (t > 0.5) count++;
+      ctx.globalAlpha = a;
+      if (c === target && wipe > 0) {
+        // Only the parts of the logo the brackets have not reached yet.
+        ctx.save(); ctx.beginPath();
+        ctx.rect(x - w / 2 - 2, y - h / 2 - 2, Math.max(0, w / 2 + 2 - wipe), h + 4);
+        ctx.rect(x + wipe, y - h / 2 - 2, Math.max(0, w / 2 + 2 - wipe), h + 4);
+        ctx.clip(); ctx.drawImage(im, x - w / 2, y - h / 2, w, h); ctx.restore();
+      } else if (Math.abs(rot) > 0.002) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+      } else ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+    drawIntro(s);
+    // The line rides the zoom where the target logo was, growing with it until it lands full size.
+    if (openT > 0) {
+      company.style.transform = `translate(calc(-50% + ${(tx - vw / 2).toFixed(1)}px), calc(-50% + ${(ty - vh / 2).toFixed(1)}px)) scale(${k.toFixed(4)})`;
+    }
+    drawCompany(openT);
+    topBar.style.setProperty('--veil', clamp(s - (WALL - 2.5)).toFixed(3));
+    cue.style.opacity = document.body.classList.contains('ready') ? String(1 - clamp(s * 4)) : '';
+    countEl.textContent = count;
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    const target = targetStage();
+    const k = reduce ? 1 : 1 - Math.exp(-dt * 9);
+    const before = shown;
+    shown += (target - shown) * k; if (Math.abs(target - shown) < 1e-4) shown = target;
+    if (!reduce) { drift.x += (mouse.x - drift.x) * (1 - Math.exp(-dt * 3)); drift.y += (mouse.y - drift.y) * (1 - Math.exp(-dt * 3)); }
+    if (t0 && elapsed() < introEnd) dirty = true;
+    // Swap the target logo for the line as the dive starts; close it again (faster) when he scrolls back.
+    const z = clamp(shown - WALL);
+    if (z > 0.22) opening = true; else if (z < 0.1) opening = false;
+    const goal = opening ? 1 : 0;
+    if (openT !== goal) { openT = opening ? Math.min(1, openT + dt / (reduce ? 0.4 : 1.0)) : Math.max(0, openT - dt / 0.45); dirty = true; }
+    if (shown !== before || dirty || Math.abs(mouse.x - drift.x) > 1e-3 || Math.abs(mouse.y - drift.y) > 1e-3) { render(); dirty = false; }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- controls ----------
+  function setSeg(key, v) {
+    state[key] = v;
+    document.querySelectorAll(`.seg[data-key="${key}"] button`).forEach(bt => bt.setAttribute('aria-pressed', bt.dataset.v === v));
+  }
+  document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+    const bt = e.target.closest('button'); if (!bt) return;
+    const key = seg.dataset.key; setSeg(key, bt.dataset.v);
+    if (key === 'look') { document.documentElement.dataset.look = bt.dataset.v; imageSet(lookInk()); }
+    if (key === 'layout') measure();
+    try { localStorage.setItem('msp-draft-' + key, bt.dataset.v); } catch (_) {}
+    dirty = true;
+  }));
+  for (const key of ['layout', 'look']) {
+    let v = new URLSearchParams(location.search).get(key); try { v = v || localStorage.getItem('msp-draft-' + key); } catch (_) {}
+    if (v && document.querySelector(`.seg[data-key="${key}"] button[data-v="${v}"]`)) state[key] = v;
+    setSeg(key, state[key]);
+  }
+  document.documentElement.dataset.look = state.look;
+  const local = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (!local && !new URLSearchParams(location.search).has('draft')) document.getElementById('draft').style.display = 'none';
+
+  addEventListener('pointermove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
+  // Re-lay only on a real size change (a rotated phone, a resized window), not when the iPhone toolbar slides.
+  let lastSize = '';
+  addEventListener('resize', () => {
+    const size = `${innerWidth}x${VIDEO ? 1080 : document.getElementById('stage').clientHeight}`;
+    if (size !== lastSize) { lastSize = size; measure(); dirty = true; }
+  });
+
+  // ---------- start ----------
+  const VIDEO = new URLSearchParams(location.search).has('video');
+  if (VIDEO) { document.documentElement.classList.add('video'); scrollTo(0, 0); }
+  measure();
+  const set = imageSet(lookInk());
+  if (VIDEO) {
+    // The video's timeline, built from settings (the preview's sliders): window.VIDEO.render(t) draws the frame at t.
+    const DEFAULTS = { first: 0.55, beat: 0.12, step: 0.5, hold: 0.5, speedup: 0.7, steps: 3, rest: 0.7, fill: 0.8, fullHold: 0.35,
+      zoom: 0.8, open: 0.9, endHold: 0.9, chaos: 0.6, drift: 2, endDim: 0.15 };   // step: no longer used (the rings share P.rest)
+    const q = new URLSearchParams(location.search);
+    let saved = {}; try { saved = JSON.parse(q.get('timing') || (q.has('preview') && localStorage.getItem('msp-video-timing')) || '{}'); } catch (_) {}
+    const P = Object.assign({}, DEFAULTS, saved);
+    let segs = [], tOpen = 0, DUR = 7, tZoom = 5, tLand = 6, S0 = 1, L0 = 0, L1 = 1, m0 = 0;
+    const diveL = u => (2 * u ** 3 - 3 * u ** 2 + 1) * L0 + (u ** 3 - 2 * u ** 2 + u) * m0 + (-2 * u ** 3 + 3 * u ** 2) * L1;
+    const preScale = t => { const keep = camK; camK = 1 - P.drift / 100 * t; const sc = camera(stageAt(t)).scale; camK = keep; return sc; };
+    function plan() {
+      FIRST = P.first; BEAT = P.beat; CHAOS = P.chaos;
+      measure();                                  // rebuilds the opening delays from FIRST and BEAT
+      segs = [];
+      // Everything after the first seven fits in P.rest: every ring gets an equal share of the time left once the
+      // beats are taken out, so a longer P.rest slows every ring. The first P.steps rings each end on a beat (each
+      // beat shorter than the last by P.speedup); the rings after them flow on as one rush.
+      let t = P.first + 6 * P.beat + 0.25, s = 0;
+      const steps = Math.min(Math.round(P.steps), WALL - 1), r = P.speedup;
+      FLOW_FROM = steps + 2; END_DIM = P.endDim;
+      // A crescendo: each ring's burst and each beat is r times the one before, so the build accelerates.
+      const beats = []; for (let i = 0; i < steps; i++) beats.push(P.hold * Math.pow(r, i));
+      const w = []; for (let i = 0; i < WALL; i++) w.push(Math.pow(r, i));   // bursts shrink with the beats, so every pause is shorter than the last
+      const avail = Math.max(0.12 * WALL, P.rest - beats.reduce((a, b) => a + b, 0)), wSum = w.reduce((a, b) => a + b, 0);
+      const burst = w.map(x => avail * x / wSum);
+      // A paused ring starts from rest, peaks early (a third of the way, 1.9 times its average speed) and settles long
+      // into its beat: punchy but smooth, never whipping in or stopping dead (measured against 4.2x for the old curve).
+      const punch = u => 0.5 - 0.5 * Math.cos(Math.PI * (1 - Math.pow(1 - u, 1.1)));
+      for (let i = 0; i < steps; i++) { segs.push([t, t + burst[i], s, s + 1, punch]); t += burst[i] + beats[i]; s += 1; }
+      const flow = burst.slice(steps).reduce((a, b) => a + b, 0);
+      // The rest of the wall comes faster and faster (no settle): an overwhelming build.
+      // One continuous swell from the last paused ring to the full wall: it gets going at once and eases into the
+      // full page (the breathing camera keeps it moving), while the repeats fill the page on their own slower clock.
+      const flowStart = t;
+      segs.push([t, t + flow, s, WALL, u => 0.5 - 0.5 * Math.cos(Math.PI * Math.pow(u, 0.8))]); t += flow;
+      FILL0 = flowStart + 0.6 * flow; FILLD = P.fill;
+      // A short hold on the full page, then the dive, carrying the camera's speed into the push-in on one smooth curve.
+      tZoom = Math.max(t, FILL0 + P.fill) + P.fullHold; tLand = tZoom + P.zoom;
+      S0 = preScale(tZoom); L0 = Math.log(S0); L1 = Math.log(scales[WALL + 1]);
+      m0 = (L0 - Math.log(preScale(tZoom - 1 / 240))) * 240 * P.zoom;
+      tOpen = tLand;
+      for (let u = 0; u <= 1; u += 0.001) if ((diveL(u) - L0) / (L1 - L0) > 0.22) { tOpen = tZoom + u * P.zoom; break; }
+      t = Math.max(t, tLand);
+      DUR = Math.round(Math.max(t, tOpen + P.open) * 100 + P.endHold * 100) / 100;
+      window.VIDEO.duration = DUR;
+    }
+    function stageAt(t) {
+      let s = 0;
+      for (const [a, b, s0, s1, ease] of segs) { if (t >= b) s = s1; else if (t > a) return s0 + (s1 - s0) * ease((t - a) / (b - a)); else break; }
+      return s;
+    }
+    const fontsReady = document.fonts ? Promise.all([document.fonts.load('400 40px "Playfair Display"'), document.fonts.load('italic 400 40px "Playfair Display"')]) : Promise.resolve();
+    window.VIDEO = {
+      duration: DUR, ready: false, settings: P,
+      probe(t) { this.render(t); return { s: shown, scale: (camOverride || camera(shown)).scale }; },
+      firstOrder() { return cells.filter(c => c.ring <= 1).sort((p, q) => p.delay - q.delay).map(c => `${c.id} (${c.ring ? Math.round(c.frac * 12) || 12 : 'centre'}${c.ring ? " o'clock" : ''}) ${c.delay.toFixed(2)}s`); },
+      // Is anything moving at t? (the renderer blurs only these frames): the camera faster than a slow breath, a logo
+      // mid-pop, the words fading, or the brackets opening.
+      moving(t) {
+        const a = this.probe(t - 0.004).scale, b = this.probe(t + 0.004).scale;
+        const o = clamp((t - tOpen) / P.open), el = t;
+        return Math.abs(Math.log(b / a)) / 0.008 > 0.03 || this.popping(t) > 0 || (o > 0 && o < 1) || (el > 0.05 && el < FIRST + 0.2);
+      },
+      // How fast the camera zooms at t (log of scale per second): the renderer sizes the blur's snapshot count by it.
+      camSpeed(t) { const a = this.probe(t - 0.004).scale, b = this.probe(t + 0.004).scale; return Math.abs(Math.log(b / a)) / 0.008; },
+      popping(t) { videoT = t; t0 = 1; const s = stageAt(t); return cells.filter(c => { const r = reveal(c, s); return r > 0.02 && r < 0.98; }).length; },
+      render(t) {
+        videoT = t; t0 = 1; shown = stageAt(t);
+        const d = P.drift / 100;
+        if (t < tZoom) { camK = 1 - d * t; camOverride = null; zOverride = 0; }   // breathing pull-back through the build
+        else {
+          camK = 1;
+          const u = clamp((t - tZoom) / P.zoom);
+          const sc = Math.exp(diveL(u)) * (t > tLand ? 1 + d * 0.75 * (t - tLand) : 1);   // then a slow push-in on the end
+          const left = S0 * (1 - smooth(u)) / sc;
+          camOverride = { scale: sc, x: target.x * (1 - left), y: target.y * (1 - left) };
+          zOverride = clamp((diveL(u) - L0) / (L1 - L0));
+        }
+        drift.x = drift.y = mouse.x = mouse.y = 0;
+        openT = clamp((t - tOpen) / P.open);
+        render();
+        return true;
+      }
+    };
+    const fitStage = () => {
+      const st = document.getElementById('stage'), panel = document.getElementById('tweak');
+      const room = innerHeight - (panel ? panel.offsetHeight : 0);
+      const k = Math.min(innerWidth / 1920, room / 1080);
+      st.style.transform = `translate(${((innerWidth - 1920 * k) / 2).toFixed(1)}px, ${((room - 1080 * k) / 2).toFixed(1)}px) scale(${k})`;
+    };
+    if (q.has('preview')) buildPreview();
+    const check = () => Object.values(set).every(im => im.complete && im.naturalWidth)
+      ? fontsReady.then(() => { plan(); fitStage(); window.VIDEO.ready = true; window.VIDEO.render(0); }) : setTimeout(check, 50);
+    check();
+    addEventListener('resize', fitStage);
+
+    function buildPreview() {
+      const KNOBS = [
+        ['first', 'Centre logo lands at', 0.2, 1.5, 0.05, 's'], ['beat', 'Beat between the first pops', 0.04, 0.3, 0.01, 's'],
+        ['hold', 'Beat after each paused ring', 0, 1.2, 0.01, 's'],
+        ['speedup', 'Each next beat shortens to', 0.4, 1, 0.05, 'x'], ['steps', 'Rings with their own pause', 0, 4, 1, ''],
+        ['rest', 'The wall builds over (after the first 7)', 0.5, 8, 0.05, 's'], ['fill', 'Full page fills over', 0.2, 2, 0.05, 's'], ['fullHold', 'Hold on the full page', 0, 1.5, 0.05, 's'],
+        ['zoom', 'Dive into eBay', 0.3, 2, 0.05, 's'], ['open', 'Bracket wipe', 0.3, 2, 0.05, 's'],
+        ['endHold', 'Hold at the end', 0, 2.5, 0.05, 's'], ['chaos', 'Chaos', 0, 1, 0.05, ''], ['endDim', 'Fade the others at the end', 0, 0.5, 0.01, ''], ['drift', 'Breathing (slow camera move)', 0, 5, 0.25, '% a second']
+      ];
+      const el = document.createElement('div'); el.className = 'tweak'; el.id = 'tweak';
+      el.innerHTML = `<div class="bar"><button id="play" title="Play or pause the preview">Pause</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="1000" value="0" title="Drag to any moment">
+        <span class="time" id="time">0.00 s</span>
+        <button class="ghost" id="reset" title="Back to the starting settings">Reset</button></div>
+        <div class="knobs">${KNOBS.map(([k, label, min, max, st, unit]) => `<label title="${label}">${label}<b id="v-${k}"></b>
+          <input type="range" data-k="${k}" data-u="${unit}" min="${min}" max="${max}" step="${st}" value="${P[k]}"></label>`).join('')}</div>`;
+      document.body.appendChild(el);
+      const show = () => el.querySelectorAll('input[data-k]').forEach(i => { document.getElementById('v-' + i.dataset.k).textContent = (+P[i.dataset.k]).toFixed(i.step < 1 ? 2 : 0) + (i.dataset.u ? ' ' + i.dataset.u : ''); });
+      let playing = true, tNow = 0, last = 0;
+      const save = () => { try { localStorage.setItem('msp-video-timing', JSON.stringify(P)); } catch (_) {} };
+      el.addEventListener('input', e => {
+        const i = e.target;
+        if (i.dataset.k) { P[i.dataset.k] = +i.value; plan(); save(); show(); }
+        if (i.id === 'scrub') { playing = false; document.getElementById('play').textContent = 'Play'; tNow = (+i.value / 1000) * DUR; }
+      });
+      document.getElementById('play').onclick = () => { playing = !playing; document.getElementById('play').textContent = playing ? 'Pause' : 'Play'; if (playing && tNow >= DUR) tNow = 0; };
+      document.getElementById('reset').onclick = () => { Object.assign(P, DEFAULTS); el.querySelectorAll('input[data-k]').forEach(i => { i.value = P[i.dataset.k]; }); plan(); save(); show(); };
+      show();
+      const loop = now => {
+        const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+        if (window.VIDEO.ready) {
+          if (playing) { tNow += dt; if (tNow > DUR + 0.8) tNow = 0; }   // loops, resting 0.8 s on the last frame first
+          window.VIDEO.render(Math.min(tNow, DUR));
+          document.getElementById('scrub').value = Math.round(Math.min(tNow, DUR) / DUR * 1000);
+          document.getElementById('time').textContent = `${Math.min(tNow, DUR).toFixed(2)} s / ${DUR.toFixed(2)} s`;
+        }
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+      setTimeout(fitStage, 0);
+    }
+    return;
+  }
+  const go = () => { if (t0) return; t0 = performance.now(); document.body.classList.add('ready'); dirty = true; };
+  // Start the opening once the first seven logos are ready, so none of them pops in late.
+  const firstIds = cells.filter(c => c.ring <= 1).map(c => c.id);
+  const waitFirst = () => firstIds.every(id => set[id].complete && set[id].naturalWidth) ? go() : setTimeout(waitFirst, 50);
+  waitFirst();
+  setTimeout(go, 2500);
+  if (document.fonts) Promise.all([document.fonts.load('400 40px "Playfair Display"'), document.fonts.load('italic 400 40px "Playfair Display"')])
+    .then(() => { measure(); dirty = true; }, () => {});
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

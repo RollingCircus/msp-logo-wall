@@ -67,8 +67,7 @@
     font: 400 clamp(30px, 4vw, 56px)/1 var(--serif); letter-spacing: -.005em; color: var(--fg); opacity: 0; }
 
   /* Scroll cue */
-  .cue { position: absolute; left: 50%; bottom: 34px; width: 1.5px; height: 46px; transform: translateX(-50%); background: var(--line); overflow: hidden; opacity: 0; transition: opacity 1s ease 3s; }
-  .ready .cue { opacity: 1; }
+  .cue { position: absolute; left: 50%; bottom: 34px; width: 1.5px; height: 46px; transform: translateX(-50%); background: var(--line); overflow: hidden; opacity: 0; }
   .cue::after { content: ""; position: absolute; left: 0; top: -40%; width: 100%; height: 40%; background: var(--fg); animation: cue 2.2s cubic-bezier(.6,0,.2,1) infinite; }
   @keyframes cue { 0% { top: -40%; } 70%, 100% { top: 100%; } }
 
@@ -530,7 +529,8 @@
     }
     drawCompany(openT);
     topBar.style.setProperty('--veil', clamp(s - (WALL - 2.5)).toFixed(3));
-    cue.style.opacity = document.body.classList.contains('ready') ? String(1 - clamp(s * 4)) : '';
+    // The scroll hint: in once the opening has landed, out as soon as the first ring starts.
+    cue.style.opacity = document.body.classList.contains('ready') ? (smooth(clamp(((introT !== null ? introT : elapsed()) - FIRST - 1.3) / 0.6)) * (1 - clamp(s * 4))).toFixed(3) : '0';
     countEl.textContent = count;
   }
 

@@ -268,9 +268,9 @@
     const pick = new Set(); for (let i = 0; i < left; i++) pick.add(next[Math.floor(i * next.length / left)]);
     const extras = next.filter(c => pick.has(c));
     extras.forEach(c => { c.extra = true; });
-    // In the video only: repeats fill the rest of the honeycomb out past the screen edges, popping in during the last
-    // split second of the rush, as the dive starts, in the faded edges. The page has none.
-    const fill = VIDEO ? raw.filter(c => c.ring > Rf && !pick.has(c)).sort((p, q) => p.ring - q.ring || p.frac - q.frac) : [];
+    // Repeats fill the rest of the honeycomb out past the screen edges, popping in during the last
+    // split second of the rush, as the dive starts, in the faded edges.
+    const fill = raw.filter(c => c.ring > Rf && !pick.has(c)).sort((p, q) => p.ring - q.ring || p.frac - q.frac);
     const outer = fill.length ? Math.max(...fill.map(c => c.ring)) : 1;
     fill.forEach(c => { c.extra = true; c.dup = true; c.dupK = (c.ring - Rf - 1) / Math.max(1, outer - Rf - 1); });
     // The logo the last scroll dives into: on the centre line, two rings straight below the centre logo.
@@ -388,10 +388,10 @@
   let FLOW_FROM = 99, FILL0 = null, FILLD = 0.8;   // video only: the swell's first ring; when and how long the full page fills                            // video only: the first ring of the smooth expansion (after the paused rings)                  // 0 = every logo lands the same way; 1 = scattered, twisting, uneven bounces
   let introEnd = 3, t0 = 0;
   const introText = document.getElementById('intro');
-  let videoT = null;                             // set in video mode: the clock is the frame time, not the wall clock
+  let videoT = null, introT = null;              // introT: the opening's own clock (the page plays it apart from the scroll)                             // set in video mode: the clock is the frame time, not the wall clock
   const elapsed = () => videoT !== null ? videoT : t0 ? (performance.now() - t0) / 1000 : 0;
   function reveal(c, s) {
-    if (c.ring <= 1) return t0 ? clamp((elapsed() - c.delay) / POP) : 0;
+    if (c.ring <= 1) return t0 ? clamp(((introT !== null ? introT : elapsed()) - c.delay) / POP) : 0;
     // More chaos spreads each ring's pops wider across its moment.
     const spread = 0.4 + 0.35 * CHAOS;
     // In the smooth expansion each ring's pops start early and scatter into the next ring's: one chaotic swell.
@@ -408,7 +408,7 @@
     return clamp((s - (WALL - 1) - c.rnd * spread * 0.7) / (1 - spread * 0.7));
   }
   function drawIntro(s) {
-    const el = elapsed();
+    const el = introT !== null ? introT : elapsed();
     // In fast, gone just as the centre logo lands.
     const on = smooth(clamp((el - 0.05) / 0.3)), off = smooth(clamp((el - FIRST + 0.2) / 0.3));
     const a = on * (1 - off) * (1 - clamp(s * 3));
@@ -578,7 +578,7 @@
   let lastSize = '';
   addEventListener('resize', () => {
     const size = `${innerWidth}x${VIDEO ? 1080 : document.getElementById('stage').clientHeight}`;
-    if (size !== lastSize) { lastSize = size; measure(); dirty = true; }
+    if (size !== lastSize) { lastSize = size; if (window.VIDEO && window.VIDEO.replan) window.VIDEO.replan(); else measure(); dirty = true; }
   });
 
   // ---------- start ----------
@@ -586,12 +586,13 @@
   if (VIDEO) { document.documentElement.classList.add('video'); scrollTo(0, 0); }
   measure();
   const set = imageSet(lookInk());
-  if (VIDEO) {
+  {
     // The video's timeline, built from settings (the preview's sliders): window.VIDEO.render(t) draws the frame at t.
-    const DEFAULTS = { first: 0.55, beat: 0.12, step: 0.5, hold: 0.5, speedup: 0.7, steps: 3, rest: 0.7, fill: 0.8, fullHold: 0.35,
-      zoom: 0.8, open: 0.9, endHold: 0.9, chaos: 0.6, drift: 2, endDim: 0.15 };   // step: no longer used (the rings share P.rest)
+    // His v3 settings (12 Dec 2026), the page's timing too; step is no longer used (the rings share P.rest).
+    const DEFAULTS = { first: 0.85, beat: 0.15, step: 0.4, hold: 0.05, speedup: 0.65, steps: 1, rest: 3.5, fill: 1, fullHold: 0.35,
+      zoom: 0.8, open: 0.9, endHold: 2.5, chaos: 0.75, drift: 2, endDim: 0.15 };
     const q = new URLSearchParams(location.search);
-    let saved = {}; try { saved = JSON.parse(q.get('timing') || (q.has('preview') && localStorage.getItem('msp-video-timing')) || '{}'); } catch (_) {}
+    let saved = {}; if (VIDEO) try { saved = JSON.parse(q.get('timing') || (q.has('preview') && localStorage.getItem('msp-video-timing')) || '{}'); } catch (_) {}
     const P = Object.assign({}, DEFAULTS, saved);
     let segs = [], tOpen = 0, DUR = 7, tZoom = 5, tLand = 6, S0 = 1, L0 = 0, L1 = 1, m0 = 0;
     const diveL = u => (2 * u ** 3 - 3 * u ** 2 + 1) * L0 + (u ** 3 - 2 * u ** 2 + u) * m0 + (-2 * u ** 3 + 3 * u ** 2) * L1;
@@ -652,8 +653,8 @@
       // How fast the camera zooms at t (log of scale per second): the renderer sizes the blur's snapshot count by it.
       camSpeed(t) { const a = this.probe(t - 0.004).scale, b = this.probe(t + 0.004).scale; return Math.abs(Math.log(b / a)) / 0.008; },
       popping(t) { videoT = t; t0 = 1; const s = stageAt(t); return cells.filter(c => { const r = reveal(c, s); return r > 0.02 && r < 0.98; }).length; },
-      render(t) {
-        videoT = t; t0 = 1; shown = stageAt(t);
+      render(t, o, it) {
+        videoT = t; introT = it !== undefined ? it : null; t0 = 1; shown = stageAt(t);
         const d = P.drift / 100;
         if (t < tZoom) { camK = 1 - d * t; camOverride = null; zOverride = 0; }   // breathing pull-back through the build
         else {
@@ -665,7 +666,7 @@
           zOverride = clamp((diveL(u) - L0) / (L1 - L0));
         }
         drift.x = drift.y = mouse.x = mouse.y = 0;
-        openT = clamp((t - tOpen) / P.open);
+        openT = o !== undefined ? o : clamp((t - tOpen) / P.open);
         render();
         return true;
       }
@@ -676,11 +677,39 @@
       const k = Math.min(innerWidth / 1920, room / 1080);
       st.style.transform = `translate(${((innerWidth - 1920 * k) / 2).toFixed(1)}px, ${((room - 1080 * k) / 2).toFixed(1)}px) scale(${k})`;
     };
-    if (q.has('preview')) buildPreview();
+    if (VIDEO && q.has('preview')) buildPreview();
     const check = () => Object.values(set).every(im => im.complete && im.naturalWidth)
-      ? fontsReady.then(() => { plan(); fitStage(); window.VIDEO.ready = true; window.VIDEO.render(0); }) : setTimeout(check, 50);
+      ? fontsReady.then(() => {
+          plan(); window.VIDEO.ready = true;
+          if (VIDEO) { fitStage(); window.VIDEO.render(0); } else playPage();
+        }) : setTimeout(check, 50);
     check();
-    addEventListener('resize', fitStage);
+    if (VIDEO) addEventListener('resize', fitStage);
+
+    // The page: the same timeline, played by the scroll. The opening plays by itself on load; scrolling moves the
+    // play head on (and back); once the dive passes its point the bracket wipe plays by the clock, full length.
+    function playPage() {
+      const SPS = 70;                               // screen heights (in %) of scroll per second of the timeline
+      let tStart = 0, span = 1, shownT = 0, openP = 0, last = 0;
+      const tBoot = performance.now();
+      const size = () => { tStart = segs.length ? segs[0][0] : introEnd; span = Math.max(0.5, tLand + 1 - tStart); track.style.height = `${span * SPS + 100 + HOLD}vh`; };
+      size();
+      window.VIDEO.replan = () => { plan(); size(); };
+      document.body.classList.add('ready');
+      const loop = now => {
+        const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+        const unit = track.offsetHeight / (span * SPS + 100 + HOLD) * SPS;   // px of scroll per second of the timeline
+        const px = -track.getBoundingClientRect().top;
+        const clock = (now - tBoot) / 1000, tClock = Math.min(tStart, clock);
+        // At the top of the page only the opening's clock runs; scrolling takes over from where the next ring starts.
+        const goal = px > 0 ? Math.max(tClock, tStart + clamp(px / unit, 0, span)) : tClock;
+        shownT = (goal <= tStart && shownT <= tStart) || reduce ? goal : shownT + (goal - shownT) * (1 - Math.exp(-dt * 9));
+        openP = shownT >= tOpen ? Math.min(1, openP + dt / P.open) : Math.max(0, openP - dt / 0.45);
+        window.VIDEO.render(shownT, openP, Math.max(clock, shownT));   // the opening finishes on its own clock
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
 
     function buildPreview() {
       const KNOBS = [

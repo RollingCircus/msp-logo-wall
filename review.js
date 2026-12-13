@@ -8,9 +8,9 @@
 (() => {
   'use strict';
   // The web app's URL (ends in /exec), from the one-time Sheet setup (review-notes/ in the project). Empty: Send says the Sheet is not linked yet.
-  const NOTES_URL = '';
+  const NOTES_URL = 'https://script.google.com/macros/s/AKfycbwuHAEBkOlX5vSWqgI5hYDZSM0jk90o7swrGBVkER12PRKy8MVBO7mPE5qFvvxZJ0Uddg/exec';
   const KEY = 'msp-review-1';                  // must match KEY in review-notes/Code.gs
-  const VERSION = 'v4 draft, logo slot ending (12 Dec 2026)';
+  const VERSION = 'v4, live page (12 Dec 2026)';
   const STORE = 'msp-review-notes', NAME = 'msp-review-name';
   const q = new URLSearchParams(location.search), TEST = q.has('reviewtest');
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -276,7 +276,7 @@
     const item = n => `<div class="rv-note${n.sent ? ' sent' : ''}${selected === n.id ? ' on' : ''}" data-id="${n.id}">
       <span class="n">${numberOf(n)}</span>
       <div class="meta">${n.box ? '<span>Box</span>' : '<span>No box</span>'}<span>${esc(n.screen.device)}</span>
-        <span class="act">${n.sent ? '<span>Sent</span>' : '<button data-act="edit">Edit</button><button data-act="del">Delete</button>'}</span></div>
+        <span class="act">${n.sent ? `<span>Sent ${new Date(n.sent.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${new Date(n.sent.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>` : '<button data-act="edit">Edit</button><button data-act="del">Delete</button>'}</span></div>
       <div class="txt">${esc(n.text)}</div></div>`;
     el.innerHTML = !notes.length
       ? '<div class="rv-empty">Stop where you want to comment and press Add note. Drag a box over what you mean, or just type a note about the whole frame. Tip: turn Auto-scroll off (bottom) to stop on any frame.</div>'
@@ -374,8 +374,8 @@
   // Exit: back to the clean page (the page's own Leave notes button returns here); unsent notes stay in this browser.
   $('#rv-exit').onclick = () => {
     if (draft && $('#rv-text').value.trim()) saveDraft(false);
-    const q = new URLSearchParams(location.search); q.delete('review'); q.delete('at');
-    location.href = location.pathname + (q.toString() ? '?' + q.toString() : '');
+    const q = new URLSearchParams(location.search); q.delete('review'); q.delete('at'); q.set('clean', '');
+    location.href = location.pathname + '?' + q.toString().replace(/clean=(&|$)/, 'clean$1');
   };
   // Auto-scroll on (the real experience) or off (stop on any frame for a note). Remembered in this browser.
   let autoOn = (() => { try { return localStorage.getItem('msp-review-auto') !== 'off'; } catch (_) { return true; } })();

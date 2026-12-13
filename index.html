@@ -1068,14 +1068,17 @@
 })();
 </script>
 <script>
-  // Review notes: the page carries a Leave notes button; it opens the page with ?review,
-  // which loads the notes layer (its Exit button comes back here). Take the button out before the page moves to
-  // Matt's own site.
-  if (new URLSearchParams(location.search).has('review')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js' }));
-  else if (!new URLSearchParams(location.search).has('video')) {
-    const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
-    const q = new URLSearchParams(location.search); q.set('review', ''); b.href = location.pathname + '?' + q.toString().replace(/review=(&|$)/, 'review$1');
-    document.body.appendChild(b);
+  // Review notes: the page opens in the notes
+  // view; its Exit button adds ?clean for the page alone, where a Leave notes button comes back. Take this out (and the
+  // notes layer) before the page moves to Matt's own site.
+  {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js' }));
+    else if (q.has('clean')) {
+      const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
+      q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');
+      document.body.appendChild(b);
+    }
   }
 </script>
 </body>

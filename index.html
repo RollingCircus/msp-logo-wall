@@ -103,6 +103,12 @@
   .draft .count { display: flex; justify-content: space-between; color: var(--muted); padding: 2px 2px 0; }
   .draft .count b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 
+  /* The Leave notes button (the draft page Matt reviews) */
+  .notes-toggle { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 30; padding: 11px 16px; border-radius: 999px;
+    background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border: 1px solid var(--line);
+    color: var(--fg); font: 600 13px/1 var(--sans); text-decoration: none; box-shadow: 0 10px 30px rgba(0,0,0,.25); transition: transform .2s ease; }
+  .notes-toggle:active { transform: scale(.95); }
+  .draft:not([style*="none"]) ~ .notes-toggle { bottom: 150px; }
   /* Video mode (?video): the animation alone, for rendering to a clip */
   html.video .top, html.video .draft, html.video .cue, html.video .after { display: none !important; }
   html.video, html.video body { overflow: hidden; }
@@ -1062,8 +1068,15 @@
 })();
 </script>
 <script>
-  // Review notes: only with ?review in the link; visitors never load it.
+  // Review notes: the page carries a Leave notes button; it opens the page with ?review,
+  // which loads the notes layer (its Exit button comes back here). Take the button out before the page moves to
+  // Matt's own site.
   if (new URLSearchParams(location.search).has('review')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js' }));
+  else if (!new URLSearchParams(location.search).has('video')) {
+    const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
+    const q = new URLSearchParams(location.search); q.set('review', ''); b.href = location.pathname + '?' + q.toString().replace(/review=(&|$)/, 'review$1');
+    document.body.appendChild(b);
+  }
 </script>
 </body>
 </html>

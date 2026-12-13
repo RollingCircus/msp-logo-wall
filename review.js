@@ -43,6 +43,8 @@
   .rv-btn.acc { background: var(--rv-acc); color: #fff; }
   .rv-btn:disabled { opacity: .4; cursor: default; transform: none; }
   .rv-row { display: flex; gap: 6px; }
+  .rv-row1 { display: contents; }
+  #rv-exit { order: 9; }
   .rv-icon { width: 40px; padding: 0; display: grid; place-items: center; }
   .rv-icon svg { width: 17px; height: 17px; }
   .rv-seg { display: flex; padding: 3px; border-radius: 11px; background: rgba(255,255,255,.1); }
@@ -120,6 +122,8 @@
       border-radius: 18px 18px 0 0; transform: translateY(110%); }
     body.rv-sheet .rv-bar { opacity: 0; pointer-events: none; }
     .rv-bar { flex-direction: column; align-items: stretch; }
+    .rv-row1 { display: flex; gap: 6px; } .rv-row1 .rv-seg { flex: 1; } #rv-exit { order: 0; }
+    .rv-wide { display: none; } #rv-list-btn .rv-count { margin-left: 0; }
     .rv-hint { bottom: calc(132px + env(safe-area-inset-bottom)); }
     .rv-edgetop { display: none; }   /* a phone has the pill's own button */
     .rv-seg .lab .long { display: none; }
@@ -134,13 +138,14 @@
   // ---------- markup ----------
   const bar = document.createElement('div'); bar.className = 'rv-bar';
   const UP = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3.5M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  bar.innerHTML = `<div class="rv-seg" id="rv-layout" role="group" aria-label="Layout">
+  bar.innerHTML = `<div class="rv-row1"><div class="rv-seg" id="rv-layout" role="group" aria-label="Layout">
       <button data-v="hex" title="Staggered rows">Honeycomb</button><button data-v="square" title="Straight rows and columns">Box</button></div>
+      <button class="rv-btn" id="rv-exit" title="Close the notes view (your notes stay saved in this browser)">Exit</button></div>
     <div class="rv-row"><div class="rv-seg" id="rv-autoseg" role="group" aria-label="Auto-scroll" title="Auto-scroll: off lets you stop on any frame for a note">
       <span class="lab">Auto<span class="long">-scroll</span></span><button data-v="on">On</button><button data-v="off">Off</button></div>
     <button class="rv-btn rv-icon" id="rv-top" title="Back to the top" aria-label="Back to the top">${UP}</button>
     <button class="rv-btn main" id="rv-add" title="Freeze this moment and write a note">Add note</button>
-    <button class="rv-btn" id="rv-list-btn" title="Show or hide the notes">Notes<span class="rv-count" id="rv-count">0</span></button></div>`;
+    <button class="rv-btn" id="rv-list-btn" title="Show or hide the notes" aria-label="Notes"><span class="rv-wide">Notes</span><span class="rv-count" id="rv-count">0</span></button></div>`;
   // The switch for auto-scroll,
   // with one line on when to turn it off.
   // (moved into the bottom pill 12 Dec: "so that he can actually get a clear image of the page without something
@@ -366,6 +371,12 @@
   nameEl.addEventListener('input', () => { try { localStorage.setItem(NAME, nameEl.value.trim()); } catch (_) {} });
   $('#rv-add').onclick = () => held && !draft ? resume() : startDraft();
   $('#rv-list-btn').onclick = () => layout(!isOpen());
+  // Exit: back to the clean page (the page's own Leave notes button returns here); unsent notes stay in this browser.
+  $('#rv-exit').onclick = () => {
+    if (draft && $('#rv-text').value.trim()) saveDraft(false);
+    const q = new URLSearchParams(location.search); q.delete('review'); q.delete('at');
+    location.href = location.pathname + (q.toString() ? '?' + q.toString() : '');
+  };
   // Auto-scroll on (the real experience) or off (stop on any frame for a note). Remembered in this browser.
   let autoOn = (() => { try { return localStorage.getItem('msp-review-auto') !== 'off'; } catch (_) { return true; } })();
   function paintAuto() {

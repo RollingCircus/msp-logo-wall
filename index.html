@@ -8,14 +8,14 @@
 <link rel="apple-touch-icon" href="icon.png">   <!-- the MSP placeholder mark, until Matt's logo is done -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
 <style>
   :root {
     --azure: #00A8FF;
     --serif: "Playfair Display", Georgia, "Times New Roman", serif;
     --sans: Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   }
-  html[data-look="stage"] { --bg: #0B0B0E; --bg2: #16161B; --fg: #FFFFFF; --muted: rgba(255,255,255,.55); --bracket: var(--azure); --glass: rgba(30,30,36,.62); --line: rgba(255,255,255,.14); }
+  html[data-look="stage"] { --bg: #0B0B0E; --bg2: #16161B; --fg: #FFFFFF; --muted: rgba(255,255,255,.55); --bracket: #FFFFFF; --glass: rgba(30,30,36,.62); --line: rgba(255,255,255,.14); }
   html[data-look="blue"]  { --bg: #69B4FA; --bg2: #7DBFFB; --fg: #FFFFFF; --muted: rgba(255,255,255,.8);  --bracket: #FFFFFF;   --glass: rgba(40,110,190,.42); --line: rgba(255,255,255,.35); }
   html[data-look="paper"] { --bg: #F3EEE4; --bg2: #FBF8F2; --fg: #1A1714; --muted: rgba(26,23,20,.55);   --bracket: var(--azure); --glass: rgba(255,252,246,.7); --line: rgba(26,23,20,.14); }
 
@@ -61,14 +61,20 @@
      and the italics' lean hang outside it. The padding is cancelled by the margin, so nothing moves. */
   .company h1 { padding: .32em .3em; margin: -.32em -.3em; }
   .company h1 .w { display: inline-block; opacity: 0; padding: .3em .12em; margin: -.3em -.12em; }
-  .company h1 em { font-style: italic; }
   .company h1 .nb { display: none; }
   @media (max-width: 700px) { .company h1 { font-size: clamp(38px, 12vw, 64px); } .company h1 .nb { display: inline; } }
   .bracket { position: absolute; top: 50%; overflow: visible; opacity: 0; }
   /* The test ending (?end=logo): an empty logo slot in the brackets, the line beneath */
   .company .slot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; opacity: 0;
-    font: 600 40px/1.1 var(--sans); letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
-  .bracket path { fill: none; stroke: var(--bracket); stroke-width: 2.5; stroke-linecap: square; vector-effect: non-scaling-stroke; }
+    font: 800 40px/1.1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); }
+  .bracket path { fill: none; stroke: var(--bracket); stroke-width: var(--bsw, 2.5px); stroke-linecap: square; vector-effect: non-scaling-stroke; }
+
+  /* The ALT ending (?end=alt): [YOUR LOGO HERE] stays; the line comes in at the bottom on a last scroll */
+  .caption { position: absolute; left: 50%; bottom: max(8vh, 44px); transform: translateX(-50%); white-space: nowrap; opacity: 0; pointer-events: none;
+    font: 400 clamp(30px, 4.2vw, 68px)/1.1 var(--serif); letter-spacing: -.01em; color: var(--fg); padding: .3em .4em; margin: -.3em -.4em; }
+  .caption-veil { position: absolute; left: 0; right: 0; bottom: 0; height: 40vh; pointer-events: none; opacity: 0;
+    background: linear-gradient(transparent, var(--bg) 62%); }
+  @media (max-width: 700px) { .caption { font-size: clamp(26px, 8vw, 44px); white-space: normal; width: 90vw; text-align: center; } }
 
   /* The opening words */
   /* The opening line: "Clients include" in the middle, then it slides up and stays as the page's title
@@ -152,13 +158,15 @@
     <div class="spot"></div>
     <canvas id="wall" aria-hidden="true"></canvas>
     <div class="grain"></div>
-    <div class="intro" id="intro">Clients include</div>
+    <div class="intro" id="intro">Clients include:</div>
     <div class="company" id="company">
       <svg class="bracket" id="bl" aria-hidden="true"><path id="blp"/></svg>
       <svg class="bracket" id="br" aria-hidden="true"><path id="brp"/></svg>
-      <h1 id="line"><span class="w">You’ll</span> <span class="w">be</span> <span class="w">in</span><br class="nb"> <em class="w">good</em> <em class="w">company</em></h1>
-      <div class="slot" id="slot" aria-hidden="true">Your logo</div>
+      <h1 id="line"><span class="w">You’ll</span> <span class="w">be</span> <span class="w">in</span><br class="nb"> <span class="w">good</span> <span class="w">company.</span></h1>
+      <div class="slot" id="slot" aria-hidden="true">Your logo here</div>
     </div>
+ <div class="caption-veil" id="capveil"></div>
+    <div class="caption" id="caption" aria-hidden="true">You’ll be in good company.</div>
     <div class="cue" id="cue" aria-hidden="true"></div>
     <ul class="sr" id="clients"></ul>
   </div>
@@ -187,48 +195,31 @@
   <div class="count"><span>On screen</span><span><b id="count">1</b> logos</span></div>
 </div>
 
-<script src="logos.js"></script>
+<script src="logos.js?v=5"></script>   <!-- ?v: a new version reaches browsers that kept the old list -->
 <script>
 (() => {
   'use strict';
   // A refresh starts at the top of the page, never where the browser last was.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   scrollTo(0, 0);
-  // One logo per brand, never twice. siriusxm.png is SiriusXM's other logo; Matt's own layout uses sirius.png.
-  const SKIP = new Set(['siriusxm']);
-  // Logos too easy to spot twice: never used for the repeats that fill the page's edges.
-  // His three, plus other marks as easy to spot twice (single bold shapes): Tony Awards, ABC, Bayer, New York Life,
-  // Phillips 66, Cartoon Network.
-  const NO_REPEAT = new Set(['apple', 'salesforce', 'incyteoncology', 'tonys', 'abc', 'bayer', 'newyorklife', 'phillips66', 'cartoonnetwork']);
-  const LOGOS = window.LOGOS.filter(l => !SKIP.has(l.id));
+  // Matt's own order: Disney in the centre, then his first 8 round it, his next 16, his next
+  // 24, then the rest; at most 121 logos (11 by 11), none ever shown twice ("I'd love to not duplicate logos").
+  // logos.js comes in that order (tools/build_logos.py, from logo-order-2026-12-13.txt).
+  const LOGOS = window.LOGOS;
   const byId = Object.fromEntries(LOGOS.map(l => [l.id, l]));
-  const CENTER = 'disney';
-  // Inner rings get the biggest names first; the rest follow in a fixed shuffled order.
-  const PRIORITY = [
-    'google','amazon','apple','sony','walmart','ibm',          // Walmart for Salesforce in the first ring (12 Dec)
-    'deloitte','linkedin','adobe','comcast','citi','ebay','peloton','bankofamerica','accenture','geico','sirius','salesforce',   // Salesforce out of the opening (12 Dec)
-   
-    'volvo','subway','fidelity','prudential','zillow','cartoonnetwork','unitednations','tonys','abc','trutv','coinbase','pwc',
-    'novartis','bayer','genentech','sanofi','hitachi','experian'
-  ].filter(id => byId[id] && id !== CENTER);
-  const rest = LOGOS.map(l => l.id).filter(id => id !== CENTER && !PRIORITY.includes(id));
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-  const ORDER = PRIORITY.concat(rest);           // every other logo, each exactly once
-  // The order the approved ending was built with (v3 and the YOUR LOGO ending, 12 Dec): it still decides which logos
-  // sit round the closing line, so that frame never changes when the priority list does.
-  const ORDER0 = ['google','amazon','apple','sony','salesforce','ibm','walmart','deloitte','linkedin','adobe','comcast','citi',
-    'ebay','peloton','bankofamerica','accenture','geico','sirius'].filter(id => byId[id]).concat(PRIORITY.slice(18)).concat(rest);
+  const CENTER = LOGOS[0].id;
+  const ORDER = LOGOS.slice(1).map(l => l.id);    // every other logo, each exactly once, his order
+  const ORDER0 = ORDER;
   document.getElementById('clients').innerHTML = [CENTER].concat(ORDER).map(id => `<li>${byId[id].name}</li>`).join('');
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = 1, H = 0.6;                          // one cell, in world units
   const HOLD = 160;                              // how long the finished line stays put, in percent of a screen
-  const state = { layout: 'hex', look: 'stage' };
+  const state = { layout: 'square', look: 'stage' };   // the box by default
   const COLORS = { stage: { fg: [255, 255, 255], acc: [0, 168, 255] }, blue: { fg: [255, 255, 255], acc: [255, 255, 255] }, paper: { fg: [26, 23, 20], acc: [0, 168, 255] } };
   let STAGES = 7, WALL = 5, fullRings = 5, N1 = 6;   // stage 0: centre + first ring; then a ring a stage; WALL: the rest; last: the zoom; N1: logos round the centre
   const RINGS = new URLSearchParams(location.search).get('rings') === 'classic' ? 'classic' : 'fill';
-  const BOX_CORE = 4;                          // the box stays square out to ring 4 (9 by 9, 81 logos), then goes offset
+  const BOX_CORE = 99;                         // the box stays square all the way
   const hash = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 
   // ---------- easing ----------
@@ -247,10 +238,10 @@
     if (sets[kind]) return sets[kind];
     const s = {};
     for (const l of LOGOS) {
-      const im = new Image(), url = `logos/${kind}/${l.id}.png`; let tries = 0;
+      const im = new Image(), url = `logos/${kind}/${l.id}.png?v=5`; let tries = 0;
       im.decoding = 'async';
       im.onload = () => { dirty = true; };
-      im.onerror = () => { if (tries++ < 4) setTimeout(() => { im.src = `${url}?retry=${tries}`; }, 300 * tries); };
+      im.onerror = () => { if (tries++ < 4) setTimeout(() => { im.src = `${url}&retry=${tries}`; }, 300 * tries); };
       im.src = url; s[l.id] = im;
     }
     return (sets[kind] = s);
@@ -305,7 +296,8 @@
     extras.forEach(c => { c.extra = true; });
     // Repeats fill the rest of the honeycomb out past the screen edges, popping in during the last
     // split second of the rush, as the dive starts, in the faded edges.
-    const fill = raw.filter(c => c.ring > Rf && !pick.has(c)).sort((p, q) => p.ring - q.ring || p.frac - q.frac);
+    // No repeats any more: the wall is his 121 and nothing past it.
+    const fill = [];
     const outer = fill.length ? Math.max(...fill.map(c => c.ring)) : 1;
     fill.forEach(c => { c.extra = true; c.dup = true; c.dupK = (c.ring - Rf - 1) / Math.max(1, outer - Rf - 1); });
     // The logo the last scroll dives into: on the centre line, two rings straight below the centre logo.
@@ -315,7 +307,7 @@
     let n = 0;
     for (const c of real) c.id = c.ring === 0 ? CENTER : ORDER0[n++];
     // Chosen for the final frame (12 Dec): swap these logos' places (the Tony Awards beside the line, not Citi).
-    for (const [a, b] of [['citi', 'tonys']]) {
+    if (state.layout === 'hex') for (const [a, b] of [['citi', 'tonys']]) {
       const ca = real.find(c => c.id === a), cb = real.find(c => c.id === b);
       if (ca && cb) [ca.id, cb.id] = [cb.id, ca.id];
     }
@@ -341,16 +333,12 @@
       // are dealt out again pause by pause, in priority order, except the logos right round the closing line (the row
       // above, its own row and the row below), which keep their places so the ending looks as chosen.
       // (The honeycomb's ending only: the box has no approved ending yet, so it is dealt out in full.)
-      const keep = new Set(state.layout === 'hex' ? real.filter(c => Math.abs(c.y - target.y) <= 0.61 * H / 0.6 && Math.abs(c.x - target.x) <= 2.6) : [target]);
+      // The box: every logo dealt in Matt's order, ring by ring, clockwise from the top.
+      const keep = new Set(state.layout === 'hex' ? real.filter(c => Math.abs(c.y - target.y) <= 0.61 * H / 0.6 && Math.abs(c.x - target.x) <= 2.6) : []);
       const kept = new Set([...keep].map(c => c.id));
       const queue = ORDER.filter(id => !kept.has(id));
       let qi = 0;
       real.filter(c => c.ring !== 0 && !keep.has(c)).sort((p, q) => p.ring - q.ring || p.frac - q.frac).forEach(c => { c.id = queue[qi++]; });
-      // The box gets the honeycomb's chosen neighbours beside the line: Peloton on the left, the Tony Awards on the right.
-      if (state.layout !== 'hex') for (const [dx, id] of [[-W, 'peloton'], [W, 'tonys']]) {
-        const spot = real.find(c => Math.abs(c.y - target.y) < 1e-6 && Math.abs(c.x - target.x - dx) < 1e-6), has = real.find(c => c.id === id);
-        if (spot && has && spot !== has) [spot.id, has.id] = [has.id, spot.id];
-      }
       // No pause too small to be worth a stop: one that adds fewer than 8 logos, or under 40% of those already on
       // screen, merges into the next (a tall phone made pauses of 2 and 4, and the box some that added nothing).
       {
@@ -375,7 +363,6 @@
       if (c.dup) {
         let best = null, bestD = -1;
         for (const id of ORDER) {
-          if (NO_REPEAT.has(id)) continue;
           let dmin = 1e9;
           for (const q of placed[id] || []) { const dx = (q.x - c.x) / W, dy = (q.y - c.y) / H; dmin = Math.min(dmin, dx * dx + dy * dy); }
           if (dmin > bestD) { bestD = dmin; best = id; }
@@ -493,10 +480,13 @@
   let CHAOS = reduce ? 0 : 0.6;
   // Chosen 12 Dec: the brackets open on YOUR LOGO HERE, then the text wipes into the line; ?end=line = v3's ending.
   const END_LOGO = new URLSearchParams(location.search).get('end') !== 'line';
+  // Matt's ALT: "[YOUR LOGO HERE] stays in the middle and "You'll be in good company" appears on the
+  // bottom during a final scroll." ?end=alt
+  const ALT = END_LOGO && new URLSearchParams(location.search).get('end') === 'alt';
   let SWAPP = 0;
   let GATED = false;                              // the page: waiting on "Clients include" for the first scroll                                  // the swap from the slot to the line, 0 to 1
   let END_DIM = 0;                                // video only: extra fade on the other logos at the end, darkest round the line
-  let FLOW_FROM = 99, FILL0 = null, FILLD = 0.8;   // video only: the swell's first ring; when and how long the full page fills                            // video only: the first ring of the smooth expansion (after the paused rings)                  // 0 = every logo lands the same way; 1 = scattered, twisting, uneven bounces
+  let FLOW_FROM = 99, FILL0 = null, FILLD = 0.8, PUSH0 = null;   // PUSH0: the page carries itself from here (the dive)   // video only: the swell's first ring; when and how long the full page fills                            // video only: the first ring of the smooth expansion (after the paused rings)                  // 0 = every logo lands the same way; 1 = scattered, twisting, uneven bounces
   let introEnd = 3, t0 = 0;
   const introText = document.getElementById('intro');
   let videoT = null, introT = null;              // introT: the opening's own clock (the page plays it apart from the scroll)                             // set in video mode: the clock is the frame time, not the wall clock
@@ -551,7 +541,7 @@
   const slot = document.getElementById('slot');
   if (!END_LOGO) slot.hidden = true;
   const words = [...line.querySelectorAll('.w')];
-  let lift = 0, slotW = 0, bhSlot = 0, gapSlot = 0, bhNow = 0, halfNow = 0;   // the slot's size, and the brackets' current height and reach
+  let bsw = 3, lift = 0, slotW = 0, bhSlot = 0, gapSlot = 0, bhNow = 0, halfNow = 0;   // the slot's size, and the brackets' current height and reach
   const bl = document.getElementById('bl'), br = document.getElementById('br');
   let textW = 0, textH = 0, padX = 0, bw = 0, bh = 0, gap = 0, openT = 0, opening = false;
   const softBack = t => { if (reduce) return outCubic(t); const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
@@ -567,6 +557,8 @@
     textW = line.offsetWidth - px2; textH = line.offsetHeight - py2;   // the words' own size, without the room round them
     const fs = parseFloat(getComputedStyle(line).fontSize) || 60;
     bh = Math.round(textH + fs * 0.95); bw = Math.round(Math.max(14, fs * 0.3));
+    // White and much bolder brackets.
+    bsw = Math.round(clamp(fs * 0.14, 6, 14)); company.style.setProperty('--bsw', `${bsw}px`);
     gap = Math.round(Math.min(Math.max(16, fs * 0.55), (vw - textW) / 2 - bw - 14));
     if (END_LOGO) {
       // The slot, sized like a logo in the wall (chosen: bigger), its own bracket height and spacing.
@@ -574,9 +566,11 @@
       // As big as fits: the slot's width target, but never taller than the line's brackets, so the brackets
       // only ever widen into the line (never shrink in height).
       const h40 = slot.offsetHeight;
-      const sfs = clamp(Math.min(40 * (vw < 700 ? vw * 0.74 : vw * 0.27) / slot.offsetWidth, 40 * bh / (h40 + 44)), 14, 80);
+      // (The ALT ending never widens into the line, so its slot may be taller than the line's brackets.)
+      const wTarget = vw < 700 ? vw * 0.74 : vw * (ALT ? 0.4 : 0.34);
+      const sfs = clamp(ALT ? 40 * wTarget / slot.offsetWidth : Math.min(40 * wTarget / slot.offsetWidth, 40 * bh / (h40 + 44)), 14, 80);
       slot.style.fontSize = `${sfs.toFixed(1)}px`;
-      slotW = slot.offsetWidth; bhSlot = Math.min(bh, Math.round(slot.offsetHeight + sfs * 1.1)); gapSlot = Math.round(sfs * 0.7);
+      slotW = slot.offsetWidth; bhSlot = Math.round(slot.offsetHeight + sfs * 1.1); if (!ALT) bhSlot = Math.min(bh, bhSlot); gapSlot = Math.round(sfs * 0.7);
     }
     bhNow = 0; setBrackets(END_LOGO ? bhSlot : bh);
   }
@@ -587,7 +581,8 @@
       svg.setAttribute('width', bw); svg.setAttribute('height', h); svg.setAttribute('viewBox', `0 0 ${bw} ${h}`);
       svg.style.marginTop = `${-h / 2}px`;
       const path = document.getElementById(id);
-      path.setAttribute('d', left ? `M ${bw} 1.5 H 1.5 V ${h - 1.5} H ${bw}` : `M 0 1.5 H ${bw - 1.5} V ${h - 1.5} H 0`);
+      const i = bsw / 2;   // inset by half the stroke, so the bold corners are never cut off
+      path.setAttribute('d', left ? `M ${bw} ${i} H ${i} V ${h - i} H ${bw}` : `M 0 ${i} H ${bw - i} V ${h - i} H 0`);
       const len = path.getTotalLength(); path.style.strokeDasharray = len; path.dataset.len = len;
     }
   }
@@ -597,7 +592,7 @@
   // With the slot: the brackets first open to the slot's width, then the swap carries them out to the line's.
   // Worked out before the logos are placed, so the row parts in step with the brackets.
   function reach() {
-    const e = END_LOGO ? inOut(clamp(SWAPP)) : 1;
+    const e = ALT ? 0 : END_LOGO ? inOut(clamp(SWAPP)) : 1;
     const half = END_LOGO ? slotW / 2 + (textW / 2 - slotW / 2) * e : textW / 2;
     const gp = END_LOGO ? gapSlot + (gap - gapSlot) * e : gap;
     halfNow = half + gp + bw;
@@ -634,7 +629,19 @@
     line.style.clipPath = 'none';
     line.style.webkitMaskImage = line.style.maskImage = e > 0 && !done ? band('#000', 'transparent', r) : 'none';
     for (const w of words) w.style.opacity = e > 0 ? '1' : '0';
+    if (ALT) {
+      // The line at the bottom on the last scroll: it rises a little and opens from the centre with a feathered edge
+      // (the same wipe as the swap), over a soft veil so it reads above the dimmed logos.
+      const c = clamp(SWAPP), ec = inOut(c), cf = parseFloat(getComputedStyle(caption).fontSize) || 48, ff = cf * 0.9;
+      const rr = (caption.offsetWidth / 2 + ff) * ec;
+      caption.style.opacity = c > 0 ? '1' : '0';
+      capVeil.style.opacity = (0.9 * ec).toFixed(3);
+      caption.style.transform = `translate(-50%, ${((1 - ec) * cf * 0.35).toFixed(1)}px)`;
+      caption.style.webkitMaskImage = caption.style.maskImage = c > 0 && c < 1
+        ? `linear-gradient(90deg, transparent calc(50% - ${px(rr + ff)}), #000 calc(50% - ${px(rr)}), #000 calc(50% + ${px(rr)}), transparent calc(50% + ${px(rr + ff)}))` : 'none';
+    }
   }
+  const caption = document.getElementById('caption'), capVeil = document.getElementById('capveil');
 
   function render() {
     const s = shown, cam = camOverride || camera(s), scale = cam.scale;
@@ -792,13 +799,15 @@
       // beats are taken out, so a longer P.rest slows every ring. The first P.steps rings each end on a beat (each
       // beat shorter than the last by P.speedup); the rings after them flow on as one rush.
       let t = P.first + N1 * P.beat + 0.25, s = 0;
-      const steps = Math.min(Math.round(P.steps), WALL - 1), r = P.speedup;
+      // The page: every pause takes the same time and the same curve. PHASE is the 9 to 25 move he liked, measured on the live page (1.46 s).
+      const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0.25;
+      const steps = PAGE ? WALL : Math.min(Math.round(P.steps), WALL - 1), r = PAGE ? 1 : P.speedup;
       FLOW_FROM = steps + 2; END_DIM = P.endDim;
       // A crescendo: each ring's burst and each beat is r times the one before, so the build accelerates.
-      const beats = []; for (let i = 0; i < steps; i++) beats.push(P.hold * Math.pow(r, i));
+      const beats = []; for (let i = 0; i < steps; i++) beats.push(PAGE ? PAGE_BEAT : P.hold * Math.pow(r, i));
       const w = []; for (let i = 0; i < WALL; i++) w.push(Math.pow(r, i));   // bursts shrink with the beats, so every pause is shorter than the last
       const avail = Math.max(0.12 * WALL, P.rest - beats.reduce((a, b) => a + b, 0)), wSum = w.reduce((a, b) => a + b, 0);
-      const burst = w.map(x => avail * x / wSum);
+      const burst = PAGE ? w.map(() => PHASE) : w.map(x => avail * x / wSum);
       // A paused ring starts from rest, peaks early (a third of the way, 1.9 times its average speed) and settles long
       // into its beat: punchy but smooth, never whipping in or stopping dead (measured against 4.2x for the old curve).
       const punch = u => 0.5 - 0.5 * Math.cos(Math.PI * (1 - Math.pow(1 - u, 1.1)));
@@ -811,7 +820,8 @@
       segs.push([t, t + flow, s, WALL, u => 0.5 - 0.5 * Math.cos(Math.PI * Math.pow(u, 0.8))]); t += flow;
       FILL0 = flowStart + 0.6 * flow; FILLD = P.fill;
       // A short hold on the full page, then the dive, carrying the camera's speed into the push-in on one smooth curve.
-      tZoom = Math.max(t, FILL0 + P.fill) + P.fullHold; tLand = tZoom + P.zoom;
+      // (No repeats now, so no full-page fill to wait for: a short hold on the whole wall, then the dive.)
+      tZoom = t + P.fullHold; tLand = tZoom + P.zoom; PUSH0 = tZoom;
       S0 = preScale(tZoom); L0 = Math.log(S0); L1 = Math.log(scales[WALL + 1]);
       m0 = (L0 - Math.log(preScale(tZoom - 1 / 240))) * 240 * P.zoom;
       tOpen = tLand;
@@ -884,7 +894,7 @@
     function playPage() {
       // Screen heights (in %) of scroll per second of the timeline: 40, down from 70.
       const SPS = 40;
-      let tStart = 0, span = 1, tEnd = 1, shownT = 0, last = 0, stops = [];
+      let tStart = 0, span = 1, tEnd = 1, pushEnd = 1, shownT = 0, last = 0, stops = [], arrivedAt = 0, wasAt = false;
       let tBoot = performance.now();
       // The scroll barrier: on load (and back at the top)
       // the line fades in alone and holds; the first scroll down starts the opening at its own rhythm while the page
@@ -908,6 +918,8 @@
       const size = () => {
         tStart = segs.length ? segs[0][0] : introEnd;
         tEnd = tOpen + P.open + 1;                  // the wipe, then the logo slot's swap to the line (0.25 s wait, 0.75 s wipe)
+        // The ALT ending: the carry stops once [YOUR LOGO HERE] is open; the last scroll (his, or autoplay) brings the line in.
+        pushEnd = ALT ? tOpen + P.open + 0.05 : tEnd;
         span = Math.max(0.5, Math.max(tLand + 1, tEnd) - tStart);
         track.style.height = `${span * SPS + 100 + HOLD}vh`;
         // Resting points: the opening, then
@@ -918,7 +930,7 @@
         stops = [tStart];
         for (let k = 1; k <= WALL; k++) {
           let hit = null;
-          for (let t = tStart; t < FILL0 - 0.05; t += 0.002) if (stageAt(t) >= k - 1e-4) { hit = t; break; }
+          for (let t = tStart; t < PUSH0 - 0.05; t += 0.002) if (stageAt(t) >= k - 1e-4) { hit = t; break; }
           // On a portrait phone a late pause that fills under 75% of the height is passed through, not rested on:
           // it would sit small with empty space above and below.
           if (hit !== null && (vw >= vh || stageCover(k + 1).h >= 0.75)) stops.push(hit);
@@ -958,23 +970,30 @@
         // may rest mid-wipe. No push while a finger is on the screen or the visitor already scrolls faster that way.
         // Auto-scroll can be switched off (the review page's switch): then the page goes only where it is scrolled.
         const auto = window.VIDEO.page.auto !== false;
-        const pushDown = auto && goingDown && sT >= FILL0 && sT < tEnd && own < unit * dt * 0.9;
-        const pushUp = auto && !goingDown && sT >= FILL0 && sT < tLand && own > -unit * dt * 0.9;
+        const pushDown = auto && goingDown && sT >= PUSH0 && sT < pushEnd && own < unit * dt * 0.9;
+        const pushUp = auto && !goingDown && sT >= PUSH0 && sT < tLand && own > -unit * dt * 0.9;
         // Autoplay: from the first zoom out on, 1.5 s without a move of his own and the page plays on at the
         // timeline's pace to the landed line; any scroll of his takes control back, and the wait starts again.
         // From the opening too, once the first scroll has opened it: 3 s after its last logo lands. Never while waiting on the
         // line, and never for a visitor who has asked their device to reduce motion.
+        // Autoplay now moves pause to pause like the scroll does: it eases into each
+        // resting point, holds there 1 s, then plays on to the next; past the last one, on into the dive.
         const s1 = stops.length > 1 ? stops[1] : Infinity, landedAt = tBoot + introEnd * 1000;
-        const play = auto && !reduce && !gated && !pushDown && !pushUp && !touching && sT < tEnd && (
+        const px0 = t => (t - tStart) * unit;
+        // (The ALT ending rests on the open [YOUR LOGO HERE] too, 1.5 s, before autoplay brings the line in.)
+        const atSlot = ALT && Math.abs(px0(pushEnd) - px) < 3;
+        const atStop = (sT < PUSH0 && stops.some(t => Math.abs(px0(t) - px) < 1.5)) || atSlot;
+        if (atStop && !wasAt) arrivedAt = now; wasAt = atStop;
+        const play = auto && !reduce && !gated && !pushDown && !pushUp && !touching && sT < tEnd && (!atStop || now - arrivedAt > (atSlot ? 1500 : 1000)) && (
           (sT >= s1 - 2e-3 && now - lastOwn > 1500) ||
           (sT < s1 - 2e-3 && now - Math.max(lastOwn, landedAt) > 3000));
         // Let go between two resting points (no move of his own for 0.15 s, no finger on the screen): the page carries
         // on the way it was going to the next one; past the last one going down, on into the repeats and the end.
         let glideTo = null;
-        if (auto && !pushDown && !pushUp && !play && !touching && now - lastOwn > 150 && sT > tStart + 1e-3 && sT < FILL0) {
-          const px0 = t => (t - tStart) * unit;
+        if (play && sT < PUSH0) glideTo = px0(stops.find(t => px0(t) > px + 1.5) ?? PUSH0 + 0.02);
+        if (auto && !pushDown && !pushUp && !play && !touching && now - lastOwn > 150 && sT > tStart + 1e-3 && sT < PUSH0) {
           const at = stops.some(t => Math.abs(px0(t) - px) < 1.5);
-          if (!at) glideTo = goingDown ? (stops.find(t => px0(t) > px + 1.5) ?? FILL0 + 0.02) : [...stops].reverse().find(t => px0(t) < px - 1.5);
+          if (!at) glideTo = goingDown ? (stops.find(t => px0(t) > px + 1.5) ?? PUSH0 + 0.02) : [...stops].reverse().find(t => px0(t) < px - 1.5);
           if (glideTo !== undefined && glideTo !== null) glideTo = px0(glideTo); else glideTo = null;
         }
         // Every automatic move eases: it picks up speed from rest (or from his own speed) instead of jumping to the timeline's pace, and
@@ -982,7 +1001,7 @@
         const moving = !touching && (pushDown || pushUp || play || glideTo !== null);
         if (moving) {
           const dir = pushDown || play ? 1 : pushUp ? -1 : Math.sign(glideTo - px);
-          const left = glideTo !== null ? Math.abs(glideTo - px) : pushDown || play ? Math.max(0, (tEnd - sT) * unit) : 1e9;
+          const left = glideTo !== null ? Math.abs(glideTo - px) : pushDown ? Math.max(0, (pushEnd - sT) * unit) : play ? Math.max(0, (tEnd - sT) * unit) : 1e9;
           const want = dir * Math.min(unit, Math.sqrt(2 * 2.2 * unit * left));   // brakes at 2.2 timeline-paces per second
           if (Math.sign(vel) !== dir && Math.abs(own) > 0.5) vel = own / Math.max(dt, 1e-3);   // carry on from his own speed
           vel += (want - vel) * (1 - Math.exp(-Math.min(0.25, gap) * 7));
@@ -1002,7 +1021,7 @@
         get dur() { return tStart + span; },
         // Play the opening again from the top (the review page's back-to-top button): the title, then the first pops.
         restart() { gated = true; tGate = tBoot = performance.now(); shownT = 0; prevPx = null; lastOwn = performance.now(); },   // back to the waiting line
-        get marks() { return { dupStart: FILL0, open: tOpen, land: tLand, end: tEnd, stops: stops.slice() }; },   // for checks: where the push zones start and end
+        get marks() { return { dupStart: PUSH0, open: tOpen, land: tLand, end: tEnd, stops: stops.slice() }; },   // for checks: where the push zones start and end
         now() { const ck = gated ? Math.min(HOLD_AT, (performance.now() - tGate) / 1000) : (performance.now() - tBoot) / 1000; return Object.assign(at(shownT, Math.max(ck, shownT)), { px: Math.round(scrollY) }); },
         get gated() { return gated; },
         frameAt(T) { T = clamp(T, 0, tStart + span); return at(T, T); },
@@ -1073,7 +1092,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=5' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');

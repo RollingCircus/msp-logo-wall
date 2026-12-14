@@ -409,7 +409,7 @@
   };
   $('#rv-top').onclick = goTop; edgeTop.onclick = goTop;
   // Honeycomb or box (Matt asked to see the box): the page's own layout switch, so the timeline is replanned too.
-  function layoutNow() { const b = document.querySelector('.seg[data-key="layout"] button[aria-pressed="true"]'); return b ? b.dataset.v : 'hex'; }
+  function layoutNow() { const b = document.querySelector('.seg[data-key="layout"] button[aria-pressed="true"]'); return b ? b.dataset.v : 'square'; }
   function setLayout(v) {
     const b = document.querySelector(`.seg[data-key="layout"] button[data-v="${v}"]`); if (!b) return;
     if (held && !draft) resume();

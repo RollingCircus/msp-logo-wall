@@ -1,4 +1,4 @@
-// Made by tools/build_logos.py from Matt's Drive folder "Logos" and his order (13 Dec 2026). In his order:
+// Made by tools/build_logos.py from Matt's Drive folder "Logos" and his order (13 Dec 2026; all shown since 15 Dec). In his order:
 // the first is the centre; then his first 9, next 16, next 24, the rest. LOGOS_SPARE: built, not shown.
 window.LOGOS = [
 {
@@ -847,105 +847,104 @@ window.LOGOS = [
 "group": "the rest",
 "ar": 7.912,
 "cover": 0.39
-}
-];
-window.LOGOS_SPARE = [
+},
 {
 "id": "settle",
 "name": "Settle",
-"group": "spare",
+"group": "the rest",
 "ar": 3.462,
 "cover": 0.405
 },
 {
 "id": "particle",
 "name": "Particle",
-"group": "spare",
+"group": "the rest",
 "ar": 5.0,
 "cover": 0.228
 },
 {
 "id": "electric",
 "name": "Electric",
-"group": "spare",
+"group": "the rest",
 "ar": 5.294,
 "cover": 0.43
 },
 {
 "id": "sciplay",
 "name": "SciPlay",
-"group": "spare",
+"group": "the rest",
 "ar": 3.349,
 "cover": 0.337
 },
 {
 "id": "vab",
 "name": "VAB",
-"group": "spare",
+"group": "the rest",
 "ar": 2.257,
 "cover": 0.265
 },
 {
 "id": "wict",
 "name": "WICT",
-"group": "spare",
+"group": "the rest",
 "ar": 3.564,
 "cover": 0.284
 },
 {
 "id": "candocanines",
 "name": "Can Do Canines",
-"group": "spare",
+"group": "the rest",
 "ar": 1.698,
 "cover": 0.097
 },
 {
 "id": "templeisrael",
 "name": "Temple Israel",
-"group": "spare",
+"group": "the rest",
 "ar": 6.05,
 "cover": 0.235
 },
 {
 "id": "acceleron",
 "name": "Acceleron",
-"group": "spare",
+"group": "the rest",
 "ar": 4.444,
 "cover": 0.176
 },
 {
 "id": "deciphera",
 "name": "Deciphera",
-"group": "spare",
+"group": "the rest",
 "ar": 3.144,
 "cover": 0.19
 },
 {
 "id": "hopin",
 "name": "Hopin",
-"group": "spare",
+"group": "the rest",
 "ar": 2.727,
 "cover": 0.38
 },
 {
 "id": "rhino",
 "name": "Rhino",
-"group": "spare",
+"group": "the rest",
 "ar": 3.429,
 "cover": 0.369
 },
 {
 "id": "terminus",
 "name": "Terminus",
-"group": "spare",
+"group": "the rest",
 "ar": 5.538,
 "cover": 0.318
 },
 {
 "id": "triplemint",
 "name": "Triplemint",
-"group": "spare",
+"group": "the rest",
 "ar": 4.186,
 "cover": 0.255
 }
 ];
+window.LOGOS_SPARE = [];

@@ -32,6 +32,10 @@
   .ready .top { opacity: 1; transform: none; }
   .top::before { content: ""; position: absolute; inset: 0 0 -40px 0; z-index: -1; pointer-events: none;
     background: linear-gradient(var(--bg) 35%, transparent); opacity: var(--veil, 0); }
+  /* The veil under the header and the page title, inside the stage so the title stays above it: logos passing under
+     the title never cross its letters (the pauses are framed below it). Its height is set by the page. */
+  .tveil { position: absolute; left: 0; right: 0; top: 0; height: 150px; pointer-events: none; opacity: 0;
+    background: linear-gradient(var(--bg) 64%, transparent); }
   .mark { display: flex; align-items: center; gap: 12px; color: var(--fg); text-decoration: none; }
   .mark .mono {
     width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--fg);
@@ -158,6 +162,7 @@
     <div class="spot"></div>
     <canvas id="wall" aria-hidden="true"></canvas>
     <div class="grain"></div>
+    <div class="tveil" id="tveil"></div>
     <div class="intro" id="intro">Clients include:</div>
     <div class="company" id="company">
       <svg class="bracket" id="bl" aria-hidden="true"><path id="blp"/></svg>
@@ -195,7 +200,7 @@
   <div class="count"><span>On screen</span><span><b id="count">1</b> logos</span></div>
 </div>
 
-<script src="logos.js?v=5"></script>   <!-- ?v: a new version reaches browsers that kept the old list -->
+<script src="logos.js?v=6"></script>   <!-- ?v: a new version reaches browsers that kept the old list -->
 <script>
 (() => {
   'use strict';
@@ -238,7 +243,7 @@
     if (sets[kind]) return sets[kind];
     const s = {};
     for (const l of LOGOS) {
-      const im = new Image(), url = `logos/${kind}/${l.id}.png?v=5`; let tries = 0;
+      const im = new Image(), url = `logos/${kind}/${l.id}.png?v=6`; let tries = 0;
       im.decoding = 'async';
       im.onload = () => { dirty = true; };
       im.onerror = () => { if (tries++ < 4) setTimeout(() => { im.src = `${url}&retry=${tries}`; }, 300 * tries); };
@@ -251,16 +256,24 @@
   const canvas = document.getElementById('wall'), ctx = canvas.getContext('2d');
 
   // ---------- sizes ----------
+  // A logo drawn a little larger than the rule gives it.
+  const SIZE_TWEAK = { unitednations: 1.1 };
   function logoSize(l, center) {
     const area = center ? 0.125 : 0.105;
     const thin = Math.min(1.3, Math.max(0.85, Math.pow(0.3 / Math.max(l.cover, 0.05), 0.3)));
     let w = Math.sqrt(area * l.ar) * thin, h = w / l.ar;
-    const k = Math.min(1, 0.74 / w, (center ? 0.42 : 0.36) / h);
+    const k = Math.min(1, 0.74 / w, (center ? 0.42 : 0.36) / h) * (SIZE_TWEAK[l.id] || 1);
     return [w * k, h * k];
   }
 
   // ---------- layout ----------
-  let cells = [], target = null, vw = 0, vh = 0, dpr = 1;
+  let cells = [], fillCand = [], target = null, vw = 0, vh = 0, dpr = 1;
+  // The framed area: a band kept free at the top for the page title "Clients include:", which now stays up there through
+  // every pause, and a
+  // margin at the bottom. FR.slotY / FR.slotFs: where the title sits and its size once it has risen.
+  const FR = { top: 75, bot: 75, slotY: 40, slotFs: 30 };
+  const availH = () => (vh - FR.top - FR.bot) * 0.94;
+  const cyBase = () => (FR.top + vh - FR.bot) / 2;
   const ringOf = {
     hex: (q, r) => (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2,
     square: (i, j) => Math.max(Math.abs(i), Math.abs(j))
@@ -297,11 +310,12 @@
     // Repeats fill the rest of the honeycomb out past the screen edges, popping in during the last
     // split second of the rush, as the dive starts, in the faded edges.
     // No repeats any more: the wall is his 121 and nothing past it.
-    const fill = [];
-    const outer = fill.length ? Math.max(...fill.map(c => c.ring)) : 1;
-    fill.forEach(c => { c.extra = true; c.dup = true; c.dupK = (c.ring - Rf - 1) / Math.max(1, outer - Rf - 1); });
-    // The logo the last scroll dives into: on the centre line, two rings straight below the centre logo.
-    target = inner.filter(c => c.ring === 2 && c.y > 0).sort((p, q) => Math.abs(p.x) - Math.abs(q.x) || p.y - q.y)[0];
+    // Repeats are back, for the final full-screen moment only: every free cell round the wall is a candidate; measure() keeps the ones on screen at
+    // the final framing and deals them names from the end of his list.
+    fillCand = raw.filter(c => c.ring > Rf && !pick.has(c));
+    fillCand.forEach(c => { c.extra = true; c.dup = true; });
+    // The logo the last scroll dives into: Disney, the centre.
+    target = inner.find(c => c.ring === 0);
     // Names in the honeycomb's own order first: they decide the ending, which stays as chosen.
     const real = inner.concat(extras);
     let n = 0;
@@ -315,7 +329,7 @@
     // in changes: a screen-shaped block, at least 8 round the centre logo (whole ties, so it stays symmetric), then a row
     // more above and below each pause. ?rings=classic gives the old rings.
     if (RINGS === 'fill') {
-      const A = (vw * 0.9) / Math.max(1, (vh - 150) * 0.94);
+      const A = (vw * 0.9) / Math.max(1, availH());
       for (const c of real) { c.hexRing = c.ring; c.dist = Math.max(Math.abs(c.x) / A, Math.abs(c.y)); }
       const ds = real.map(c => c.dist).filter(v => v > 1e-9).sort((a, b) => a - b);
       const t1 = ds[Math.min(7, ds.length - 1)] + 1e-6, step = 0.6 * Math.max(1, 0.8 / A);
@@ -329,6 +343,9 @@
         const tc = Math.max(...real.filter(c => c.hexRing === 1).map(c => c.dist));
         for (const c of real) c.ring = c.hexRing === 0 ? 0 : c.hexRing === 1 ? 1 : Math.max(2, 1 + Math.ceil((c.dist - tc) / step - 1e-6));
       }
+      // The logos past the last whole ring (the 14 added on 15 Dec) always arrive last, with the final full screen; a
+      // shaped pause would otherwise pull the ones at the top and bottom of their ring into an early pause, alone on a row.
+      { const top = Math.max(...real.filter(c => !c.extra).map(c => c.ring)); for (const c of real) if (c.extra) c.ring = top + 1; }
       // The biggest names first: the names
       // are dealt out again pause by pause, in priority order, except the logos right round the closing line (the row
       // above, its own row and the row below), which keep their places so the ending looks as chosen.
@@ -357,20 +374,9 @@
       Rf = Math.max(2, Math.max(...real.map(c => c.ring)) - 1);
       for (const c of real) c.extra = c.ring > Rf;
     }
-    const placed = {};                              // where each logo already sits, so a repeat lands far from its others
-    cells = real.concat(fill).map((c, i) => {
+    cells = real.map((c, i) => {
       c.rnd = hash(i + 1); c.r2 = hash(i + 1001); c.r3 = hash(i + 2002); c.r4 = hash(i + 3003);
-      if (c.dup) {
-        let best = null, bestD = -1;
-        for (const id of ORDER) {
-          let dmin = 1e9;
-          for (const q of placed[id] || []) { const dx = (q.x - c.x) / W, dy = (q.y - c.y) / H; dmin = Math.min(dmin, dx * dx + dy * dy); }
-          if (dmin > bestD) { bestD = dmin; best = id; }
-        }
-        c.id = best;
-      }
-      (placed[c.id] = placed[c.id] || []).push(c);
-      [c.w, c.h] = logoSize(byId[c.id], c.id === CENTER && !c.dup);
+      [c.w, c.h] = logoSize(byId[c.id], c.id === CENTER);
       return c;
     });
     // The opening: the centre logo first, then the first ring in a shuffled order, on a steady beat.
@@ -399,21 +405,21 @@
   // ---------- camera ----------
   let scales = [];
   function fit(k) {
-    const availW = vw * 0.9, availH = (vh - 150) * 0.94;
-    return Math.min(availW / (2 * (k * W + 0.4)), availH / (2 * (k * H + 0.26)));
+    const availW = vw * 0.9, ah = availH();
+    return Math.min(availW / (2 * (k * W + 0.4)), ah / (2 * (k * H + 0.26)));
   }
   // A pause framed by its own logos (their outer edges), in the same space as fit().
   function fitStage(k) {
     let xm = 0.5, ym = 0.3;
     for (const c of cells) if (!c.dup && c.ring <= k) { xm = Math.max(xm, Math.abs(c.x) + c.w / 2); ym = Math.max(ym, Math.abs(c.y) + c.h / 2); }
-    return Math.min(vw * 0.9 / (2 * xm), (vh - 150) * 0.94 / (2 * ym));
+    return Math.min(vw * 0.9 / (2 * xm), availH() / (2 * ym));
   }
   // How much of the usable screen a pause fills at its own framing: { w, h } as shares of the width and height.
   function stageCover(k) {
     let xm = 0.5, ym = 0.3;
     for (const c of cells) if (!c.dup && c.ring <= k) { xm = Math.max(xm, Math.abs(c.x) + c.w / 2); ym = Math.max(ym, Math.abs(c.y) + c.h / 2); }
     const sc = fitStage(k);
-    return { w: 2 * xm * sc / (vw * 0.9), h: 2 * ym * sc / ((vh - 150) * 0.94) };
+    return { w: 2 * xm * sc / (vw * 0.9), h: 2 * ym * sc / availH() };
   }
   function measure() {
     // The stage's own height (100svh) rather than the window's, so Safari's toolbar sliding away on iPhone changes nothing.
@@ -421,19 +427,50 @@
     vw = VIDEO ? 1920 : (document.getElementById('stage').clientWidth || innerWidth); vh = VIDEO ? 1080 : (document.getElementById('stage').clientHeight || innerHeight);
     dpr = VIDEO ? (+new URLSearchParams(location.search).get('dpr') || 1) : Math.min(2, devicePixelRatio || 1);   // dpr=2: a 4K render
     canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+    // The title's place at the top, under the header, and the band it keeps free.
+    FR.slotFs = clamp(vw * 0.021, 24, 36); FR.slotY = (VIDEO ? 30 : 76) + FR.slotFs * 0.85;
+    FR.top = FR.slotY + FR.slotFs * 0.62 + 12; FR.bot = 64;
+    document.getElementById('tveil').style.height = `${Math.round(FR.top + 24)}px`;
     build();
     scales = [];
     for (let k = 0; k < WALL; k++) scales[k] = (RINGS === 'fill' ? fitStage(k + 1) : fit(k + 1)) * (k === 0 ? 0.86 : 1);
     // The wall: every logo on screen at once.
     let m = 0;
     for (const c of cells) if (!c.dup) m = Math.max(m, (Math.abs(c.x) + c.w / 2) * 2 / (vw * 0.97), (Math.abs(c.y) + c.h / 2) * 2 / ((vh - 110) * 0.97));
-    scales[WALL] = Math.min(1 / m, scales[WALL - 1]);
+    // The final full screen: a little further out than the last pause, and filled edge to edge.
+    scales[WALL] = Math.min(1 / m, scales[WALL - 1] * 0.9);
+    {
+      // The repeats: only the free cells on screen at that framing, with room for the camera's slow breathing pull-back
+      // (camK, about 2% a second of the timeline: some 22% by the dive).
+      const sc = scales[WALL] * 0.72, hx = vw / 2 / sc + 0.5, hy = vh / 2 / sc + 0.35;
+      const fill = fillCand.filter(c => Math.abs(c.x) < hx && Math.abs(c.y) < hy).sort((p, q) => p.ring - q.ring || p.frac - q.frac);
+      const r0 = Math.min(...fill.map(c => c.ring)), r1 = Math.max(...fill.map(c => c.ring));
+      // "the less recognizable ones": the end of his list, never a name anyone would spot twice.
+      const POOL = ORDER.slice(-54).filter(id => !/incyte|apple|salesforce|tonys|disney/.test(id));
+      const placed = {};
+      for (const c of cells) (placed[c.id] = placed[c.id] || []).push(c);
+      fill.forEach((c, i) => {
+        c.dupK = r1 > r0 ? (c.ring - r0) / (r1 - r0) : 0;
+        c.rnd = hash(i + 5001); c.r2 = hash(i + 6001); c.r3 = hash(i + 7001); c.r4 = hash(i + 8001);
+        // Each repeat goes to the name whose other copies are furthest away.
+        let best = null, bestD = -1;
+        for (const id of POOL) {
+          let dmin = 1e9;
+          for (const q of placed[id] || []) { const dx = (q.x - c.x) / W, dy = (q.y - c.y) / H; dmin = Math.min(dmin, dx * dx + dy * dy); }
+          if (dmin > bestD) { bestD = dmin; best = id; }
+        }
+        c.id = best; (placed[best] = placed[best] || []).push(c);
+        [c.w, c.h] = logoSize(byId[c.id], false);
+      });
+      cells = cells.concat(fill);
+    }
     // The end: pulled back so plenty of the wall stays in view around the line.
     scales[WALL + 1] = vw * (vw < 700 ? 0.62 : 0.186) / W;   // pulled back: three rows and columns, the outer ones cut off at the edges
     for (let k = WALL - 1; k >= 0; k--) scales[k] = Math.max(scales[k], scales[k + 1]);
     // 110% of a screen of scroll per stage, then a long hold on the ending before the page moves on.
     track.style.height = `${(STAGES - 1) * 110 + 100 + HOLD}vh`;
     layoutCompany();
+    overFs = parseFloat(getComputedStyle(document.getElementById('intro')).fontSize) || 50;
     titleY = Math.min(...cells.filter(c => !c.dup && c.ring <= 1).map(c => c.y - c.h / 2));
   }
   let camOverride = null, zOverride = null;    // the video drives the camera and the dive itself (null on the scroll page)
@@ -484,6 +521,8 @@
   // bottom during a final scroll." ?end=alt
   const ALT = END_LOGO && new URLSearchParams(location.search).get('end') === 'alt';
   let SWAPP = 0;
+  let ENDP = 0;                                   // the very end, 0 to 1: the brackets wipe away, the other logos fade out
+  const FADE_D = 1.6;                             // its length, in seconds of the timeline
   let GATED = false;                              // the page: waiting on "Clients include" for the first scroll                                  // the swap from the slot to the line, 0 to 1
   let END_DIM = 0;                                // video only: extra fade on the other logos at the end, darkest round the line
   let FLOW_FROM = 99, FILL0 = null, FILLD = 0.8, PUSH0 = null;   // PUSH0: the page carries itself from here (the dive)   // video only: the swell's first ring; when and how long the full page fills                            // video only: the first ring of the smooth expansion (after the paused rings)                  // 0 = every logo lands the same way; 1 = scattered, twisting, uneven bounces
@@ -492,7 +531,13 @@
   let videoT = null, introT = null;              // introT: the opening's own clock (the page plays it apart from the scroll)                             // set in video mode: the clock is the frame time, not the wall clock
   const elapsed = () => videoT !== null ? videoT : t0 ? (performance.now() - t0) / 1000 : 0;
   function reveal(c, s) {
-    if (c.ring <= 1) return t0 ? clamp(((introT !== null ? introT : elapsed()) - c.delay) / POP) : 0;
+    if (c.ring <= 1 && !c.dup) return t0 ? clamp(((introT !== null ? introT : elapsed()) - c.delay) / POP) : 0;
+    if (c.dup) {
+      // The full page fills on its own clock, rippling outward ring by ring (the video).
+      if (VIDEO && FILL0 !== null && videoT !== null) return clamp((videoT - FILL0 - (0.75 * c.dupK + 0.25 * c.rnd) * FILLD * 0.72) / (FILLD * 0.28));
+      // The page: the repeats ripple outward during the move from the last pause to the full screen, all in as it lands.
+      return clamp((s - (WALL - 1) - 0.1 - (0.55 * c.dupK + 0.2 * c.rnd)) / 0.15);
+    }
     // More chaos spreads each ring's pops wider across its moment.
     const spread = 0.4 + 0.35 * CHAOS;
     // In the smooth expansion each ring's pops start early and scatter into the next ring's: one chaotic swell.
@@ -503,35 +548,37 @@
     if (c.ring <= fullRings) return clamp((s - (c.ring - 2) - c.rnd * spread) / (1 - spread));
     // The outer fill ripples outward while the last real logos are still landing, so the wall opens straight into a
     // full page (no pause on a finished honeycomb); the dive takes it off screen moments later.
-    if (c.dup) {
-      // The full page fills on its own clock, rippling outward ring by ring (video only).
-      if (FILL0 !== null && videoT !== null) return clamp((videoT - FILL0 - (0.75 * c.dupK + 0.25 * c.rnd) * FILLD * 0.72) / (FILLD * 0.28));
-      return clamp((s - (WALL - 1) - 0.25 - c.dupK * 0.5 - c.rnd * 0.1) / 0.15);
-    }
     return clamp((s - (WALL - 1) - c.rnd * spread * 0.7) / (1 - spread * 0.7));
   }
   // The title over the first pause: in once its last logo has landed, out as the first scroll move starts.
   const overEl = document.getElementById('intro');
   let titleY = 0;                                 // the top edge of the first pause's logos, in world units
-  function drawTitle(s, cam, scale, cy) {
+  let overFs = 50;                                // the title's own font size (measured in measure())
+  function drawTitle(s, cam, scale, cy, z) {
     const el = introT !== null ? introT : elapsed();
     // In at the start, in the middle; it rises to the title spot as the first logos begin to land (Disney lands where it
-    // was); gone in the first fifth of the first scroll move, before the next logos land in its space.
-    const a = smooth(clamp((el - 0.05) / 0.35)) * (1 - smooth(clamp(s / 0.2)));
+    // was). Then it stays as the page's title, up at the top, through every pause, and goes as the zoom in begins
+    //.
+    const a = smooth(clamp((el - 0.05) / 0.35)) * (1 - smooth(clamp(z / 0.25)));
     const rise = inOut(clamp((el - (FIRST - 0.45)) / 0.8));
     overEl.style.opacity = a.toFixed(3);
-    if (a <= 0) return;
+    if (a <= 0) return 0;
     // A page title: centred in the space above the logos at the opening (on a phone, the
     // space below the header), then part of the picture: it rides and shrinks with the camera as it pulls back.
     const open = scales[0] * camK, k = scale / open;
     const topRef = VIDEO ? 0 : vw < 700 ? 76 : 0;
     const gap0 = Math.max(0, (cy + titleY * open) - topRef) / 2;    // half the room above the first logos, at the opening
-    const yTitle = cy + (titleY - cam.y) * scale - gap0 * k, y = cy + (yTitle - cy) * rise;
-    overEl.style.transform = `translate(-50%, calc(${y.toFixed(1)}px - 50%)) scale(${(1 + (k - 1) * rise).toFixed(4)})`;
+    const yTitle = cy + (titleY - cam.y) * scale - gap0 * k;
+    let y = cy + (yTitle - cy) * rise, sc = 1 + (k - 1) * rise;
+    // The first scroll move carries it up into its place at the top, at its title size, where it stays.
+    const up = inOut(clamp(s / 0.3));
+    y += (FR.slotY - y) * up; sc += (FR.slotFs / overFs - sc) * up;
+    overEl.style.transform = `translate(-50%, calc(${y.toFixed(1)}px - 50%)) scale(${sc.toFixed(4)})`;
+    return a;
   }
 
   // ---------- draw ----------
-  const topBar = document.querySelector('.top');
+  const topBar = document.querySelector('.top'), tveil = document.getElementById('tveil');
   const cue = document.getElementById('cue'), countEl = document.getElementById('count');
   let shown = 0, drift = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, last = 0;
   const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
@@ -556,6 +603,19 @@
     const [px2, py2] = pads(); padX = px2 / 2;
     textW = line.offsetWidth - px2; textH = line.offsetHeight - py2;   // the words' own size, without the room round them
     const fs = parseFloat(getComputedStyle(line).fontSize) || 60;
+    // Centred by its letters, not its text box: the box puts the font's descender room under the words, so the letters sat
+    // low. The optical middle is taken halfway between the middle of the capitals and the middle of the small letters,
+    // from the first line's top to the last line's baseline; the words move up by the difference.
+    {
+      const mc = document.createElement('canvas').getContext('2d');
+      mc.font = `400 ${fs}px "Playfair Display"`;
+      const mY = mc.measureText('Y'), cap = mY.actualBoundingBoxAscent, xh = mc.measureText('x').actualBoundingBoxAscent;
+      const asc = mY.fontBoundingBoxAscent, desc = mY.fontBoundingBoxDescent;
+      const L = parseFloat(getComputedStyle(line).lineHeight) || fs * 1.08, lines = Math.max(1, Math.round(textH / L));
+      const b1 = (L - (asc + desc)) / 2 + asc, bN = b1 + (lines - 1) * L;
+      const mid = (bN + b1 - (cap + xh) / 2) / 2;
+      line.style.transform = asc && cap ? `translateY(${(textH / 2 - mid).toFixed(1)}px)` : '';
+    }
     bh = Math.round(textH + fs * 0.95); bw = Math.round(Math.max(14, fs * 0.3));
     // White and much bolder brackets.
     bsw = Math.round(clamp(fs * 0.14, 6, 14)); company.style.setProperty('--bsw', `${bsw}px`);
@@ -603,7 +663,15 @@
     const { e, half, gp } = reach();
     if (END_LOGO) setBrackets(bhSlot + (bh - bhSlot) * e);
     const spread = (half + gp) * openOf(o);
-    bl.style.opacity = br.style.opacity = clamp(o * 14).toFixed(3);
+    // At the end the brackets wipe away the way YOUR LOGO HERE did, from the inside out, so the line is left alone
+    //.
+    const be = inOut(clamp(ENDP * FADE_D / 0.7));
+    bl.style.opacity = br.style.opacity = (be >= 1 ? 0 : clamp(o * 14)).toFixed(3);
+    if (be > 0 && be < 1) {
+      const f = bw * 0.9, front = (bw + bsw + f) * (1 - be) - f / 2;
+      bl.style.webkitMaskImage = bl.style.maskImage = `linear-gradient(90deg, #000 ${(front - f / 2).toFixed(1)}px, transparent ${(front + f / 2).toFixed(1)}px)`;
+      br.style.webkitMaskImage = br.style.maskImage = `linear-gradient(270deg, #000 ${(front - f / 2).toFixed(1)}px, transparent ${(front + f / 2).toFixed(1)}px)`;
+    } else bl.style.webkitMaskImage = bl.style.maskImage = br.style.webkitMaskImage = br.style.maskImage = 'none';
     bl.style.left = `${textW / 2 - spread - bw}px`;
     br.style.left = `${textW / 2 + spread}px`;
     for (const id of ['blp', 'brp']) { const path = document.getElementById(id); path.style.strokeDashoffset = (1 - draw) * path.dataset.len; }
@@ -648,7 +716,7 @@
     const imgs = imageSet(lookInk());
     const z = zOverride !== null ? zOverride : clamp(s - WALL);   // the final zoom
     const still = 1 - smooth(clamp(z * 3));      // pointer drift fades out so the line lands dead centre
-    const cx = vw / 2 + drift.x * 14 * still, cy = vh / 2 + (drift.y * 10 + 8) * still;
+    const cx = vw / 2 + drift.x * 14 * still, cy = vh / 2 + (cyBase() - vh / 2 + drift.y * 10) * still;   // the framed area's centre, the screen's at the end
     const fadeRest = 1 - smooth(clamp((z - 0.5) / 0.4)) * 0.72;   // the rest stays, dimmed, around the line
     // A cheat for the end (desktop): logos drawn up to 25% bigger than the pulled-back camera shows them, so more of
     // them fit in the frame at the same apparent size, packed tighter.
@@ -689,11 +757,15 @@
         const step = Math.round(Math.abs(c.x - target.x) / W);
         x += shift[Math.sign(c.x - target.x)] * (step <= 1 ? 1 : step === 2 ? 0.85 : 0.6);
       }
-      const sz = (0.5 + 0.5 * e) * scale * boost, w = c.w * sz, h = c.h * sz;
+      // The end: "when you continue scrolling, the rest of the logos fade away sporadically (the same
+      // cadence as they appeared) so "you'll be in good company." is the only thing left on the screen."
+      const gone = ENDP > 0 && c !== target ? smooth(clamp((ENDP * FADE_D - c.r2 * (FADE_D - 0.35)) / 0.3)) : 0;
+      if (gone >= 1) continue;
+      const sz = (0.5 + 0.5 * e) * scale * boost * (1 - 0.12 * gone), w = c.w * sz, h = c.h * sz;
       if (x + w / 2 < 0 || x - w / 2 > vw || y + h / 2 < 0 || y - h / 2 > vh) continue;
-      const edge = Math.min(x, vw - x, y - (VIDEO ? 0 : 60), vh - y);
-      const band = (0.22 - 0.12 * smooth(z)) * Math.min(vw, vh);   // a soft fade toward every edge, lighter at the end
-      let a = clamp(t * 1.8) * smooth(clamp((edge + 20) / band));
+      // Only a logo cut by the screen's edge fades toward it; every logo wholly on screen is full white.
+      const edge = Math.min(x - w / 2, vw - x - w / 2, y - h / 2, vh - y - h / 2);
+      let a = clamp(t * 1.8) * smooth(clamp((edge + 0.6 * h) / (0.6 * h + 12))) * (1 - gone);
       if (END_DIM > 0 && c !== target) {
         // A further fade at the end plus a soft gradient: darkest right round the line, easing off toward the edges.
         const e2 = smooth(clamp((z - 0.6) / 0.4)), dx = (x - vw / 2) / (vw * 0.5), dy = (y - vh / 2) / (vh * 0.5);
@@ -716,13 +788,14 @@
       } else ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
     }
     ctx.globalAlpha = 1;
-    drawTitle(s, cam, scale, cy);
+    const titleA = drawTitle(s, cam, scale, cy, z);
     // The line rides the zoom where the target logo was, growing with it until it lands full size.
     if (openT > 0) {
       company.style.transform = `translate(calc(-50% + ${(tx - vw / 2).toFixed(1)}px), calc(-50% + ${(ty - vh / 2 - lift * k).toFixed(1)}px)) scale(${k.toFixed(4)})`;
     }
     drawCompany(openT);
-    topBar.style.setProperty('--veil', clamp(s - (WALL - 2.5)).toFixed(3));
+    // The veil under the header and title: with the title, and over the full screen and the end.
+    tveil.style.opacity = Math.max(titleA, smooth(clamp(s - (WALL - 1)))).toFixed(3);
     // The scroll hint: in once the opening has landed, out as soon as the first ring starts.
     cue.style.opacity = document.body.classList.contains('ready') ? (GATED ? smooth(clamp(((introT !== null ? introT : elapsed()) - 0.05) / 0.3)) : smooth(clamp(((introT !== null ? introT : elapsed()) - FIRST - 1.3) / 0.6)) * (1 - clamp(s * 4))).toFixed(3) : '0';
     countEl.textContent = count;
@@ -788,6 +861,7 @@
     const q = new URLSearchParams(location.search);
     let saved = {}; if (VIDEO) try { saved = JSON.parse(q.get('timing') || (q.has('preview') && localStorage.getItem('msp-video-timing')) || '{}'); } catch (_) {}
     const P = Object.assign({}, DEFAULTS, saved);
+    let tLine = 9, tFade = Infinity;
     let segs = [], tOpen = 0, DUR = 7, tZoom = 5, tLand = 6, S0 = 1, L0 = 0, L1 = 1, m0 = 0;
     const diveL = u => (2 * u ** 3 - 3 * u ** 2 + 1) * L0 + (u ** 3 - 2 * u ** 2 + u) * m0 + (-2 * u ** 3 + 3 * u ** 2) * L1;
     const preScale = t => { const keep = camK; camK = 1 - P.drift / 100 * t; const sc = camera(stageAt(t)).scale; camK = keep; return sc; };
@@ -822,12 +896,17 @@
       // A short hold on the full page, then the dive, carrying the camera's speed into the push-in on one smooth curve.
       // (No repeats now, so no full-page fill to wait for: a short hold on the whole wall, then the dive.)
       tZoom = t + P.fullHold; tLand = tZoom + P.zoom; PUSH0 = tZoom;
+      // The page never rests on the full screen of repeats:
+      // from the start of the move out of the last pause it carries itself on into the dive.
+      if (PAGE && segs.length >= WALL) PUSH0 = segs[WALL - 1][0];
       S0 = preScale(tZoom); L0 = Math.log(S0); L1 = Math.log(scales[WALL + 1]);
       m0 = (L0 - Math.log(preScale(tZoom - 1 / 240))) * 240 * P.zoom;
       tOpen = tLand;
       for (let u = 0; u <= 1; u += 0.001) if ((diveL(u) - L0) / (L1 - L0) > 0.22) { tOpen = tZoom + u * P.zoom; break; }
       t = Math.max(t, tLand);
-      DUR = Math.round(Math.max(t, tOpen + P.open) * 100 + P.endHold * 100) / 100;
+      // The line has landed (wipe, 0.25 s wait, 0.75 s swap); then the end: brackets wipe, the other logos fade out.
+      tLine = tOpen + P.open + 1; tFade = ALT ? Infinity : tLine;
+      DUR = Math.round(Math.max(t, tOpen + P.open, ALT ? 0 : tFade + FADE_D) * 100 + P.endHold * 100) / 100;
       window.VIDEO.duration = DUR;
     }
     function stageAt(t) {
@@ -869,6 +948,7 @@
         drift.x = drift.y = mouse.x = mouse.y = 0;
         openT = o !== undefined ? o : clamp((t - tOpen) / P.open);
         if (o === undefined) SWAPP = clamp((t - tOpen - P.open - 0.25) / 0.75);
+        ENDP = clamp((t - tFade) / FADE_D);
         render();
         return true;
       }
@@ -917,9 +997,12 @@
       });
       const size = () => {
         tStart = segs.length ? segs[0][0] : introEnd;
-        tEnd = tOpen + P.open + 1;                  // the wipe, then the logo slot's swap to the line (0.25 s wait, 0.75 s wipe)
-        // The ALT ending: the carry stops once [YOUR LOGO HERE] is open; the last scroll (his, or autoplay) brings the line in.
-        pushEnd = ALT ? tOpen + P.open + 0.05 : tEnd;
+        // The wipe, then the logo slot's swap to the line (0.25 s wait, 0.75 s wipe); then, on a further scroll, the end
+        // The brackets wipe away, the other logos fade out.
+        tEnd = ALT ? tLine : tFade + FADE_D;
+        // The carry stops on the landed line (the ALT ending: once [YOUR LOGO HERE] is open); the next scroll (his, or
+        // autoplay after a rest) plays the end.
+        pushEnd = ALT ? tOpen + P.open + 0.05 : tLine;
         span = Math.max(0.5, Math.max(tLand + 1, tEnd) - tStart);
         track.style.height = `${span * SPS + 100 + HOLD}vh`;
         // Resting points: the opening, then
@@ -980,8 +1063,8 @@
         // resting point, holds there 1 s, then plays on to the next; past the last one, on into the dive.
         const s1 = stops.length > 1 ? stops[1] : Infinity, landedAt = tBoot + introEnd * 1000;
         const px0 = t => (t - tStart) * unit;
-        // (The ALT ending rests on the open [YOUR LOGO HERE] too, 1.5 s, before autoplay brings the line in.)
-        const atSlot = ALT && Math.abs(px0(pushEnd) - px) < 3;
+        // (It rests on the landed line, 1.5 s, before autoplay plays the end; the ALT ending on the open [YOUR LOGO HERE].)
+        const atSlot = Math.abs(px0(pushEnd) - px) < 3 && sT < tEnd - 1e-3;
         const atStop = (sT < PUSH0 && stops.some(t => Math.abs(px0(t) - px) < 1.5)) || atSlot;
         if (atStop && !wasAt) arrivedAt = now; wasAt = atStop;
         const play = auto && !reduce && !gated && !pushDown && !pushUp && !touching && sT < tEnd && (!atStop || now - arrivedAt > (atSlot ? 1500 : 1000)) && (
@@ -996,6 +1079,10 @@
           if (!at) glideTo = goingDown ? (stops.find(t => px0(t) > px + 1.5) ?? PUSH0 + 0.02) : [...stops].reverse().find(t => px0(t) < px - 1.5);
           if (glideTo !== undefined && glideTo !== null) glideTo = px0(glideTo); else glideTo = null;
         }
+        // Let go part way through the end: on to the line alone, or back to the line in its brackets.
+        // (Only once clear of the resting point itself, where the page waits 1.5 s.)
+        if (auto && !pushDown && !pushUp && !play && !touching && now - lastOwn > 150 && px > px0(pushEnd) + 3 && sT < tEnd - 1e-3)
+          glideTo = px0(goingDown ? tEnd : pushEnd);
         // Every automatic move eases: it picks up speed from rest (or from his own speed) instead of jumping to the timeline's pace, and
         // slows into a resting point or the landed line instead of stopping dead. Top speed stays the timeline's pace.
         const moving = !touching && (pushDown || pushUp || play || glideTo !== null);
@@ -1092,7 +1179,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=5' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=6' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');

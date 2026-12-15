@@ -523,6 +523,7 @@
   let SWAPP = 0;
   let ENDP = 0;                                   // the very end, 0 to 1: the brackets wipe away, the other logos fade out
   const FADE_D = 1.6;                             // its length, in seconds of the timeline
+  let PUSHK = 1;                                  // the slow push-in after the line lands (1 before); the line never follows it
   let GATED = false;                              // the page: waiting on "Clients include" for the first scroll                                  // the swap from the slot to the line, 0 to 1
   let END_DIM = 0;                                // video only: extra fade on the other logos at the end, darkest round the line
   let FLOW_FROM = 99, FILL0 = null, FILLD = 0.8, PUSH0 = null;   // PUSH0: the page carries itself from here (the dive)   // video only: the swell's first ring; when and how long the full page fills                            // video only: the first ring of the smooth expansion (after the paused rings)                  // 0 = every logo lands the same way; 1 = scattered, twisting, uneven bounces
@@ -790,8 +791,14 @@
     ctx.globalAlpha = 1;
     const titleA = drawTitle(s, cam, scale, cy, z);
     // The line rides the zoom where the target logo was, growing with it until it lands full size.
+    // Once it has landed the line stays exactly full size and still while the logos behind keep their slow push-in:
+    // web text drawn at a scale that creeps a little every frame re-snaps to the pixels and shimmers. Through the dive it moves as one smooth image (its own
+    // layer), and is drawn sharp again the moment it lands.
     if (openT > 0) {
-      company.style.transform = `translate(calc(-50% + ${(tx - vw / 2).toFixed(1)}px), calc(-50% + ${(ty - vh / 2 - lift * k).toFixed(1)}px)) scale(${k.toFixed(4)})`;
+      const kl = PUSHK > 1 || k > 0.9995 ? 1 : k;
+      company.style.transform = kl === 1 && Math.abs(tx - vw / 2) < 0.5 && Math.abs(ty - vh / 2 - lift) < 0.5 ? 'translate(-50%, -50%)'
+        : `translate(calc(-50% + ${(tx - vw / 2).toFixed(1)}px), calc(-50% + ${(ty - vh / 2 - lift * kl).toFixed(1)}px)) scale(${kl.toFixed(4)})`;
+      company.style.willChange = kl < 1 ? 'transform' : 'auto';
     }
     drawCompany(openT);
     // The veil under the header and title: with the title, and over the full screen and the end.
@@ -936,11 +943,12 @@
       render(t, o, it) {
         videoT = t; introT = it !== undefined ? it : null; t0 = 1; shown = stageAt(t);
         const d = P.drift / 100;
-        if (t < tZoom) { camK = 1 - d * t; camOverride = null; zOverride = 0; }   // breathing pull-back through the build
+        if (t < tZoom) { camK = 1 - d * t; camOverride = null; zOverride = 0; PUSHK = 1; }   // breathing pull-back through the build
         else {
           camK = 1;
           const u = clamp((t - tZoom) / P.zoom);
-          const sc = Math.exp(diveL(u)) * (t > tLand ? 1 + d * 0.75 * (t - tLand) : 1);   // then a slow push-in on the end
+          PUSHK = t > tLand ? 1 + d * 0.75 * (t - tLand) : 1;
+          const sc = Math.exp(diveL(u)) * PUSHK;   // then a slow push-in on the end
           const left = S0 * (1 - smooth(u)) / sc;
           camOverride = { scale: sc, x: target.x * (1 - left), y: target.y * (1 - left) };
           zOverride = clamp((diveL(u) - L0) / (L1 - L0));

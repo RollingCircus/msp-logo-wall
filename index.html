@@ -437,12 +437,13 @@
     // The wall: every logo on screen at once.
     let m = 0;
     for (const c of cells) if (!c.dup) m = Math.max(m, (Math.abs(c.x) + c.w / 2) * 2 / (vw * 0.97), (Math.abs(c.y) + c.h / 2) * 2 / ((vh - 110) * 0.97));
-    // The final full screen: a little further out than the last pause, and filled edge to edge.
-    scales[WALL] = Math.min(1 / m, scales[WALL - 1] * 0.9);
+    // The final full screen, filled edge to edge. On the page it is the last pause itself, framed
+    // like the 11 by 11; the video pulls back a little.
+    scales[WALL] = VIDEO ? Math.min(1 / m, scales[WALL - 1] * 0.9) : scales[WALL - 1];
     {
       // The repeats: only the free cells on screen at that framing, with room for the camera's slow breathing pull-back
       // (camK, about 2% a second of the timeline: some 22% by the dive).
-      const sc = scales[WALL] * 0.72, hx = vw / 2 / sc + 0.5, hy = vh / 2 / sc + 0.35;
+      const sc = scales[WALL] * 0.72, hx = vw / 2 / sc + 0.5, hy = (vh / 2 + Math.abs(cyBase() - vh / 2)) / sc + 0.35;
       const fill = fillCand.filter(c => Math.abs(c.x) < hx && Math.abs(c.y) < hy).sort((p, q) => p.ring - q.ring || p.frac - q.frac);
       const r0 = Math.min(...fill.map(c => c.ring)), r1 = Math.max(...fill.map(c => c.ring));
       // "the less recognizable ones": the end of his list, never a name anyone would spot twice.
@@ -536,8 +537,8 @@
     if (c.dup) {
       // The full page fills on its own clock, rippling outward ring by ring (the video).
       if (VIDEO && FILL0 !== null && videoT !== null) return clamp((videoT - FILL0 - (0.75 * c.dupK + 0.25 * c.rnd) * FILLD * 0.72) / (FILLD * 0.28));
-      // The page: the repeats ripple outward during the move from the last pause to the full screen, all in as it lands.
-      return clamp((s - (WALL - 1) - 0.1 - (0.55 * c.dupK + 0.2 * c.rnd)) / 0.15);
+      // The page: the repeats ripple outward during the move into the last pause, all in as it lands.
+      return clamp((s - (WALL - 2) - 0.1 - (0.55 * c.dupK + 0.2 * c.rnd)) / 0.15);
     }
     // More chaos spreads each ring's pops wider across its moment.
     const spread = 0.4 + 0.35 * CHAOS;
@@ -549,7 +550,8 @@
     if (c.ring <= fullRings) return clamp((s - (c.ring - 2) - c.rnd * spread) / (1 - spread));
     // The outer fill ripples outward while the last real logos are still landing, so the wall opens straight into a
     // full page (no pause on a finished honeycomb); the dive takes it off screen moments later.
-    return clamp((s - (WALL - 1) - c.rnd * spread * 0.7) / (1 - spread * 0.7));
+    // (The page: the logos past the 11 by 11 come in with the last pause's own ring.)
+    return clamp((s - (VIDEO ? WALL - 1 : WALL - 2) - c.rnd * spread * 0.7) / (1 - spread * 0.7));
   }
   // The title over the first pause: in once its last logo has landed, out as the first scroll move starts.
   const overEl = document.getElementById('intro');
@@ -716,7 +718,9 @@
     const s = shown, cam = camOverride || camera(s), scale = cam.scale;
     const imgs = imageSet(lookInk());
     const z = zOverride !== null ? zOverride : clamp(s - WALL);   // the final zoom
-    const still = 1 - smooth(clamp(z * 3));      // pointer drift fades out so the line lands dead centre
+    // The framing point (the pauses sit a little below the middle, under the title) glides to the screen's middle in
+    // step with the zoom, start to finish, so the dive is one move; the pointer drift fades with it.
+    const still = 1 - z;
     const cx = vw / 2 + drift.x * 14 * still, cy = vh / 2 + (cyBase() - vh / 2 + drift.y * 10) * still;   // the framed area's centre, the screen's at the end
     const fadeRest = 1 - smooth(clamp((z - 0.5) / 0.4)) * 0.72;   // the rest stays, dimmed, around the line
     // A cheat for the end (desktop): logos drawn up to 25% bigger than the pulled-back camera shows them, so more of
@@ -802,7 +806,7 @@
     }
     drawCompany(openT);
     // The veil under the header and title: with the title, and over the full screen and the end.
-    tveil.style.opacity = Math.max(titleA, smooth(clamp(s - (WALL - 1)))).toFixed(3);
+    tveil.style.opacity = Math.max(titleA, smooth(clamp(s - (VIDEO ? WALL - 1 : WALL - 2)))).toFixed(3);
     // The scroll hint: in once the opening has landed, out as soon as the first ring starts.
     cue.style.opacity = document.body.classList.contains('ready') ? (GATED ? smooth(clamp(((introT !== null ? introT : elapsed()) - 0.05) / 0.3)) : smooth(clamp(((introT !== null ? introT : elapsed()) - FIRST - 1.3) / 0.6)) * (1 - clamp(s * 4))).toFixed(3) : '0';
     countEl.textContent = count;
@@ -882,7 +886,7 @@
       let t = P.first + N1 * P.beat + 0.25, s = 0;
       // The page: every pause takes the same time and the same curve. PHASE is the 9 to 25 move he liked, measured on the live page (1.46 s).
       const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0.25;
-      const steps = PAGE ? WALL : Math.min(Math.round(P.steps), WALL - 1), r = PAGE ? 1 : P.speedup;
+      const steps = PAGE ? WALL - 1 : Math.min(Math.round(P.steps), WALL - 1), r = PAGE ? 1 : P.speedup;
       FLOW_FROM = steps + 2; END_DIM = P.endDim;
       // A crescendo: each ring's burst and each beat is r times the one before, so the build accelerates.
       const beats = []; for (let i = 0; i < steps; i++) beats.push(PAGE ? PAGE_BEAT : P.hold * Math.pow(r, i));
@@ -893,19 +897,18 @@
       // into its beat: punchy but smooth, never whipping in or stopping dead (measured against 4.2x for the old curve).
       const punch = u => 0.5 - 0.5 * Math.cos(Math.PI * (1 - Math.pow(1 - u, 1.1)));
       for (let i = 0; i < steps; i++) { segs.push([t, t + burst[i], s, s + 1, punch]); t += burst[i] + beats[i]; s += 1; }
-      const flow = burst.slice(steps).reduce((a, b) => a + b, 0);
+      // The page: the last pause is the full screen, so the last stage is reached the moment that pause lands (no move).
+      if (PAGE) { const tl = t - beats[steps - 1]; segs.push([tl, tl, WALL - 1, WALL, u => u]); }
+      const flow = PAGE ? 0 : burst.slice(steps).reduce((a, b) => a + b, 0);
       // The rest of the wall comes faster and faster (no settle): an overwhelming build.
       // One continuous swell from the last paused ring to the full wall: it gets going at once and eases into the
       // full page (the breathing camera keeps it moving), while the repeats fill the page on their own slower clock.
       const flowStart = t;
-      segs.push([t, t + flow, s, WALL, u => 0.5 - 0.5 * Math.cos(Math.PI * Math.pow(u, 0.8))]); t += flow;
+      if (!PAGE) segs.push([t, t + flow, s, WALL, u => 0.5 - 0.5 * Math.cos(Math.PI * Math.pow(u, 0.8))]); t += flow;
       FILL0 = flowStart + 0.6 * flow; FILLD = P.fill;
       // A short hold on the full page, then the dive, carrying the camera's speed into the push-in on one smooth curve.
       // (No repeats now, so no full-page fill to wait for: a short hold on the whole wall, then the dive.)
       tZoom = t + P.fullHold; tLand = tZoom + P.zoom; PUSH0 = tZoom;
-      // The page never rests on the full screen of repeats:
-      // from the start of the move out of the last pause it carries itself on into the dive.
-      if (PAGE && segs.length >= WALL) PUSH0 = segs[WALL - 1][0];
       S0 = preScale(tZoom); L0 = Math.log(S0); L1 = Math.log(scales[WALL + 1]);
       m0 = (L0 - Math.log(preScale(tZoom - 1 / 240))) * 240 * P.zoom;
       tOpen = tLand;
@@ -1024,7 +1027,7 @@
           for (let t = tStart; t < PUSH0 - 0.05; t += 0.002) if (stageAt(t) >= k - 1e-4) { hit = t; break; }
           // On a portrait phone a late pause that fills under 75% of the height is passed through, not rested on:
           // it would sit small with empty space above and below.
-          if (hit !== null && (vw >= vh || stageCover(k + 1).h >= 0.75)) stops.push(hit);
+          if (hit !== null && (vw >= vh || stageCover(k + 1).h >= 0.75) && !stops.some(x => Math.abs(x - hit) < 0.05)) stops.push(hit);
         }
       };
       size();
@@ -1187,7 +1190,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=6' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=7' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');

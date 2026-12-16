@@ -10,7 +10,7 @@
   // The web app's URL (ends in /exec), from the one-time Sheet setup (review-notes/ in the project). Empty: Send says the Sheet is not linked yet.
   const NOTES_URL = 'https://script.google.com/macros/s/AKfycbwuHAEBkOlX5vSWqgI5hYDZSM0jk90o7swrGBVkER12PRKy8MVBO7mPE5qFvvxZJ0Uddg/exec';
   const KEY = 'msp-review-1';                  // must match KEY in review-notes/Code.gs
-  const VERSION = 'v7, live page (15 Dec 2026)';
+  const VERSION = 'v8, live page (16 Dec 2026)';
   const STORE = 'msp-review-notes', NAME = 'msp-review-name';
   const q = new URLSearchParams(location.search), TEST = q.has('reviewtest');
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -377,18 +377,19 @@
     const q = new URLSearchParams(location.search); q.delete('review'); q.delete('at'); q.set('clean', '');
     location.href = location.pathname + '?' + q.toString().replace(/clean=(&|$)/, 'clean$1');
   };
-  // Auto-scroll on (the real experience) or off (stop on any frame for a note). Remembered in this browser.
-  let autoOn = (() => { try { return localStorage.getItem('msp-review-auto') !== 'off'; } catch (_) { return true; } })();
+  // Auto-scroll off is the real experience since 16 Dec; on brings back the old self-moving page to compare. A new key, so
+  // a choice saved on the old page does not carry over. Remembered in this browser.
+  let autoOn = (() => { try { return localStorage.getItem('msp-review-auto-2') === 'on'; } catch (_) { return false; } })();
   function paintAuto() {
     if (page()) page().auto = autoOn;
     bar.querySelectorAll('#rv-autoseg button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'on') === autoOn));
     $('#rv-autohint').textContent = autoOn
-      ? 'The page moves itself between its stops, like a visitor sees it. Turn off to stop on any frame for a note.'
-      : 'Off: the page stays exactly where you scroll, so you can stop on any frame. Turn on to see it as a visitor will.';
+      ? 'On: the old version, where the page moved itself between its stops. Turn off to see it as visitors will.'
+      : 'Off, as visitors will see it: the page moves only as you scroll, so you can stop on any frame.';
   }
   $('#rv-autoseg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    autoOn = b.dataset.v === 'on'; try { localStorage.setItem('msp-review-auto', autoOn ? 'on' : 'off'); } catch (_) {}
+    autoOn = b.dataset.v === 'on'; try { localStorage.setItem('msp-review-auto-2', autoOn ? 'on' : 'off'); } catch (_) {}
     paintAuto(); flashHint(5000);
   });
   let hintTimer = 0;

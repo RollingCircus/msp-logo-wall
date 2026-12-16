@@ -35,7 +35,7 @@
   /* The veil under the header and the page title, inside the stage so the title stays above it: logos passing under
      the title never cross its letters (the pauses are framed below it). Its height is set by the page. */
   .tveil { position: absolute; left: 0; right: 0; top: 0; height: 150px; pointer-events: none; opacity: 0;
-    background: linear-gradient(var(--bg) 64%, transparent); }
+    background: linear-gradient(var(--bg) calc(100% - 18px), transparent); }   /* solid to just above the pauses, a soft edge */
   .mark { display: flex; align-items: center; gap: 12px; color: var(--fg); text-decoration: none; }
   .mark .mono {
     width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--fg);
@@ -430,7 +430,7 @@
     // The title's place at the top, under the header, and the band it keeps free.
     FR.slotFs = clamp(vw * 0.021, 24, 36); FR.slotY = (VIDEO ? 30 : 76) + FR.slotFs * 0.85;
     FR.top = FR.slotY + FR.slotFs * 0.62 + 12; FR.bot = 64;
-    document.getElementById('tveil').style.height = `${Math.round(FR.top + 24)}px`;
+    document.getElementById('tveil').style.height = `${Math.round(FR.top + 10)}px`;
     build();
     scales = [];
     for (let k = 0; k < WALL; k++) scales[k] = (RINGS === 'fill' ? fitStage(k + 1) : fit(k + 1)) * (k === 0 ? 0.86 : 1);
@@ -479,6 +479,9 @@
   function camera(s) {
     const i = Math.min(STAGES - 2, Math.floor(s)), f = s - i;
     let scale = Math.exp(Math.log(scales[i]) * (1 - f) + Math.log(scales[i + 1]) * f);
+    // The page: straight on the log of the zoom within each stage, so the timeline's steady pace is a steady zoom
+    //. Each move eases only at its two ends, into and out of its pause.
+    if (i < STAGES - 2 && !VIDEO) return { scale: scale * camK, x: 0, y: 0 };
     if (i < STAGES - 2) {
       // Through the rings, one smooth curve (Hermite on the log of each stage's zoom) instead of straight pieces,
       // so the camera's speed never snaps where one ring's zoom meets the next.
@@ -527,6 +530,7 @@
   let PUSHK = 1;                                  // the slow push-in after the line lands (1 before); the line never follows it
   let GATED = false;                              // the page: waiting on "Clients include" for the first scroll                                  // the swap from the slot to the line, 0 to 1
   let END_DIM = 0;                                // video only: extra fade on the other logos at the end, darkest round the line
+  let POPW = null, DIVE = null;   // the page: each move's pop length (in stages); the dive's start (scale, framing point) for the title's ride
   let FLOW_FROM = 99, FILL0 = null, FILLD = 0.8, PUSH0 = null;   // PUSH0: the page carries itself from here (the dive)   // video only: the swell's first ring; when and how long the full page fills                            // video only: the first ring of the smooth expansion (after the paused rings)                  // 0 = every logo lands the same way; 1 = scattered, twisting, uneven bounces
   let introEnd = 3, t0 = 0;
   const introText = document.getElementById('intro');
@@ -547,6 +551,7 @@
     if (c.ring >= FLOW_FROM && !c.dup) return clamp((s - (c.ring - 2) + (c.ring > FLOW_FROM ? 0.45 : 0) - c.rnd * 1.15) / 0.3);
     // The next ring's logos above the first pause wait until the title over it has gone (the first fifth of the move).
     if (c.ring === 2 && c.y < titleY) return clamp((s - 0.2 - c.rnd * spread * 0.7) / (0.8 - spread * 0.7));
+    if (c.ring <= fullRings && POPW && POPW[c.ring - 2]) { const w = POPW[c.ring - 2]; return clamp((s - (c.ring - 2) - c.rnd * (1 - w)) / w); }
     if (c.ring <= fullRings) return clamp((s - (c.ring - 2) - c.rnd * spread) / (1 - spread));
     // The outer fill ripples outward while the last real logos are still landing, so the wall opens straight into a
     // full page (no pause on a finished honeycomb); the dive takes it off screen moments later.
@@ -576,6 +581,9 @@
     // The first scroll move carries it up into its place at the top, at its title size, where it stays.
     const up = inOut(clamp(s / 0.3));
     y += (FR.slotY - y) * up; sc += (FR.slotFs / overFs - sc) * up;
+    // Through the dive it rides the zoom up and off the top like part of the picture, while it fades, so the logos
+    // rushing outward never pass under it.
+    if (z > 0 && DIVE) { y = cy + ((y - DIVE.cy) / DIVE.S0 - cam.y) * scale; sc *= scale / DIVE.S0; }
     overEl.style.transform = `translate(-50%, calc(${y.toFixed(1)}px - 50%)) scale(${sc.toFixed(4)})`;
     return a;
   }
@@ -633,7 +641,7 @@
       const wTarget = vw < 700 ? vw * 0.74 : vw * (ALT ? 0.4 : 0.34);
       const sfs = clamp(ALT ? 40 * wTarget / slot.offsetWidth : Math.min(40 * wTarget / slot.offsetWidth, 40 * bh / (h40 + 44)), 14, 80);
       slot.style.fontSize = `${sfs.toFixed(1)}px`;
-      slotW = slot.offsetWidth; bhSlot = Math.round(slot.offsetHeight + sfs * 1.1); if (!ALT) bhSlot = Math.min(bh, bhSlot); gapSlot = Math.round(sfs * 0.7);
+      slotW = slot.offsetWidth; bhSlot = Math.round(slot.offsetHeight + sfs * 1.1); if (!ALT) bhSlot = Math.min(bh, bhSlot); gapSlot = Math.round(sfs * 0.45);   // closer, was 0.7
     }
     bhNow = 0; setBrackets(END_LOGO ? bhSlot : bh);
   }
@@ -670,10 +678,12 @@
     //.
     const be = inOut(clamp(ENDP * FADE_D / 0.7));
     bl.style.opacity = br.style.opacity = (be >= 1 ? 0 : clamp(o * 14)).toFixed(3);
+    // The wipe runs along each bracket's height, from its middle out to both ends (the slot's wipe ran from the middle
+    // out too), so the strokes keep their full weight to the last.
     if (be > 0 && be < 1) {
-      const f = bw * 0.9, front = (bw + bsw + f) * (1 - be) - f / 2;
-      bl.style.webkitMaskImage = bl.style.maskImage = `linear-gradient(90deg, #000 ${(front - f / 2).toFixed(1)}px, transparent ${(front + f / 2).toFixed(1)}px)`;
-      br.style.webkitMaskImage = br.style.maskImage = `linear-gradient(270deg, #000 ${(front - f / 2).toFixed(1)}px, transparent ${(front + f / 2).toFixed(1)}px)`;
+      const H2 = bhNow / 2, f = Math.max(12, bhNow * 0.14), r = (H2 + f) * be, px = v => `${v.toFixed(1)}px`;
+      const m = `linear-gradient(180deg, #000 calc(50% - ${px(r + f)}), transparent calc(50% - ${px(r)}), transparent calc(50% + ${px(r)}), #000 calc(50% + ${px(r + f)}))`;
+      bl.style.webkitMaskImage = bl.style.maskImage = br.style.webkitMaskImage = br.style.maskImage = m;
     } else bl.style.webkitMaskImage = bl.style.maskImage = br.style.webkitMaskImage = br.style.maskImage = 'none';
     bl.style.left = `${textW / 2 - spread - bw}px`;
     br.style.left = `${textW / 2 + spread}px`;
@@ -768,9 +778,8 @@
       if (gone >= 1) continue;
       const sz = (0.5 + 0.5 * e) * scale * boost * (1 - 0.12 * gone), w = c.w * sz, h = c.h * sz;
       if (x + w / 2 < 0 || x - w / 2 > vw || y + h / 2 < 0 || y - h / 2 > vh) continue;
-      // Only a logo cut by the screen's edge fades toward it; every logo wholly on screen is full white.
-      const edge = Math.min(x - w / 2, vw - x - w / 2, y - h / 2, vh - y - h / 2);
-      let a = clamp(t * 1.8) * smooth(clamp((edge + 0.6 * h) / (0.6 * h + 12))) * (1 - gone);
+      // Every logo full white, those cut by the screen's edge too. The edge fade that dimmed cut logos is gone.
+      let a = clamp(t * 1.8) * (1 - gone);
       if (END_DIM > 0 && c !== target) {
         // A further fade at the end plus a soft gradient: darkest right round the line, easing off toward the edges.
         const e2 = smooth(clamp((z - 0.6) / 0.4)), dx = (x - vw / 2) / (vw * 0.5), dy = (y - vh / 2) / (vh * 0.5);
@@ -807,6 +816,9 @@
     drawCompany(openT);
     // The veil under the header and title: with the title, and over the full screen and the end.
     tveil.style.opacity = Math.max(titleA, smooth(clamp(s - (VIDEO ? WALL - 1 : WALL - 2)))).toFixed(3);
+    // It rides up with the title through the dive, as far as the header: the header keeps its dark band at the end.
+    if (z > 0 && DIVE) { const b0 = FR.top + 10, b = cy + ((b0 - DIVE.cy) / DIVE.S0 - cam.y) * scale; tveil.style.transform = `translateY(${Math.max(106 - b0, Math.min(0, b - b0)).toFixed(1)}px)`; }
+    else tveil.style.transform = '';
     // The scroll hint: in once the opening has landed, out as soon as the first ring starts.
     cue.style.opacity = document.body.classList.contains('ready') ? (GATED ? smooth(clamp(((introT !== null ? introT : elapsed()) - 0.05) / 0.3)) : smooth(clamp(((introT !== null ? introT : elapsed()) - FIRST - 1.3) / 0.6)) * (1 - clamp(s * 4))).toFixed(3) : '0';
     countEl.textContent = count;
@@ -885,18 +897,33 @@
       // beat shorter than the last by P.speedup); the rings after them flow on as one rush.
       let t = P.first + N1 * P.beat + 0.25, s = 0;
       // The page: every pause takes the same time and the same curve. PHASE is the 9 to 25 move he liked, measured on the live page (1.46 s).
-      const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0.25;
+      // Since 16 Dec the page's moves share one zoom speed instead of one length: the 9 to 25
+      // move keeps its 1.456 s and the rest take as long as their zoom needs at that speed (the later rings zoom less,
+      // so they come quicker), and each pause is a short 0.1 s beat ("less time in between each stop").
+      const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0.1;
       const steps = PAGE ? WALL - 1 : Math.min(Math.round(P.steps), WALL - 1), r = PAGE ? 1 : P.speedup;
       FLOW_FROM = steps + 2; END_DIM = P.endDim;
       // A crescendo: each ring's burst and each beat is r times the one before, so the build accelerates.
       const beats = []; for (let i = 0; i < steps; i++) beats.push(PAGE ? PAGE_BEAT : P.hold * Math.pow(r, i));
       const w = []; for (let i = 0; i < WALL; i++) w.push(Math.pow(r, i));   // bursts shrink with the beats, so every pause is shorter than the last
       const avail = Math.max(0.12 * WALL, P.rest - beats.reduce((a, b) => a + b, 0)), wSum = w.reduce((a, b) => a + b, 0);
-      const burst = PAGE ? w.map(() => PHASE) : w.map(x => avail * x / wSum);
+      const dL = k => Math.abs(Math.log(scales[k] / scales[k + 1]));
+      // One zoom speed on every screen: 0.3125 (log of the zoom) a second, the 9 to 25 move's own on a Mac (0.455 in
+      // 1.456 s). A move with no zoom (a phone's first, which only grows downward) keeps the 1.456 s for its pops.
+      const RATE = 0.3125;
+      const burst = PAGE ? w.map((_, i) => i >= steps || dL(i) < 0.05 ? PHASE : clamp(dL(i) / RATE, 0.45, 2.2)) : w.map(x => avail * x / wSum);
       // A paused ring starts from rest, peaks early (a third of the way, 1.9 times its average speed) and settles long
       // into its beat: punchy but smooth, never whipping in or stopping dead (measured against 4.2x for the old curve).
       const punch = u => 0.5 - 0.5 * Math.cos(Math.PI * (1 - Math.pow(1 - u, 1.1)));
-      for (let i = 0; i < steps; i++) { segs.push([t, t + burst[i], s, s + 1, punch]); t += burst[i] + beats[i]; s += 1; }
+      // The page: a steady zoom with short soft ends (a fifth of the move each way), so every move runs at the same
+      // speed (1.25 times its average) and only slows right at a pause.
+      const RAMP = 0.2, even = u => u < RAMP ? u * u / (2 * RAMP) / (1 - RAMP)
+        : u > 1 - RAMP ? 1 - (1 - u) * (1 - u) / (2 * RAMP) / (1 - RAMP) : (u - RAMP / 2) / (1 - RAMP);
+      // Each logo keeps the pop length the 9 to 25 move gave it ("The timing of the logos actually popping on screen
+      // is nice"), scattered across its own, shorter, move.
+      const spread = 0.4 + 0.35 * CHAOS;
+      POPW = PAGE ? burst.map(d => Math.min(1, (1 - spread) * PHASE / d)) : null;
+      for (let i = 0; i < steps; i++) { segs.push([t, t + burst[i], s, s + 1, PAGE ? even : punch]); t += burst[i] + beats[i]; s += 1; }
       // The page: the last pause is the full screen, so the last stage is reached the moment that pause lands (no move).
       if (PAGE) { const tl = t - beats[steps - 1]; segs.push([tl, tl, WALL - 1, WALL, u => u]); }
       const flow = PAGE ? 0 : burst.slice(steps).reduce((a, b) => a + b, 0);
@@ -908,8 +935,10 @@
       FILL0 = flowStart + 0.6 * flow; FILLD = P.fill;
       // A short hold on the full page, then the dive, carrying the camera's speed into the push-in on one smooth curve.
       // (No repeats now, so no full-page fill to wait for: a short hold on the whole wall, then the dive.)
-      tZoom = t + P.fullHold; tLand = tZoom + P.zoom; PUSH0 = tZoom;
+      // The page: a short rest on the full screen before the dive.
+      tZoom = PAGE ? t - beats[steps - 1] + 0.12 : t + P.fullHold; tLand = tZoom + P.zoom; PUSH0 = tZoom;
       S0 = preScale(tZoom); L0 = Math.log(S0); L1 = Math.log(scales[WALL + 1]);
+      DIVE = { S0, cy: cyBase() };
       m0 = (L0 - Math.log(preScale(tZoom - 1 / 240))) * 240 * P.zoom;
       tOpen = tLand;
       for (let u = 0; u <= 1; u += 0.001) if ((diveL(u) - L0) / (L1 - L0) > 0.22) { tOpen = tZoom + u * P.zoom; break; }
@@ -1063,7 +1092,7 @@
         // line landed, back up to just before the repeats. Once the line has landed (no repeats in view) scrolling up
         // may rest mid-wipe. No push while a finger is on the screen or the visitor already scrolls faster that way.
         // Auto-scroll can be switched off (the review page's switch): then the page goes only where it is scrolled.
-        const auto = window.VIDEO.page.auto !== false;
+        const auto = window.VIDEO.page.auto === true;   // off unless the review page's switch turns it on
         const pushDown = auto && goingDown && sT >= PUSH0 && sT < pushEnd && own < unit * dt * 0.9;
         const pushUp = auto && !goingDown && sT >= PUSH0 && sT < tLand && own > -unit * dt * 0.9;
         // Autoplay: from the first zoom out on, 1.5 s without a move of his own and the page plays on at the
@@ -1116,6 +1145,7 @@
       // For the review notes layer: read the frame on screen, find the frame at a time, and jump the page to a frame.
       const at = (t, it) => ({ T: t, t, o: clamp((t - tOpen) / P.open), swap: clamp((t - tOpen - P.open - 0.25) / 0.75), it });
       window.VIDEO.page = {
+        auto: false,   // off
         get dur() { return tStart + span; },
         // Play the opening again from the top (the review page's back-to-top button): the title, then the first pops.
         restart() { gated = true; tGate = tBoot = performance.now(); shownT = 0; prevPx = null; lastOwn = performance.now(); },   // back to the waiting line
@@ -1190,7 +1220,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=7' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=8' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');

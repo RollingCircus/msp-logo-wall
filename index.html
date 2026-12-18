@@ -243,7 +243,7 @@
     if (sets[kind]) return sets[kind];
     const s = {};
     for (const l of LOGOS) {
-      const im = new Image(), url = `logos/${kind}/${l.id}.png?v=6`; let tries = 0;
+      const im = new Image(), url = `logos/${kind}/${l.id}.png?v=7`; let tries = 0;
       im.decoding = 'async';
       im.onload = () => { dirty = true; };
       im.onerror = () => { if (tries++ < 4) setTimeout(() => { im.src = `${url}&retry=${tries}`; }, 300 * tries); };
@@ -252,6 +252,20 @@
     return (sets[kind] = s);
   }
   const lookInk = () => state.look === 'paper' ? 'ink' : 'white';
+  // Each logo kept at halving sizes, and drawn from the one just bigger than it appears: a hairline drawn straight from the big file at a quarter size falls
+  // between screen pixels and flickers as the camera moves; from a size near its own it stays a steady line.
+  function mipOf(im) {
+    if (im._mips) return im._mips;
+    const lv = [im]; let w = im.naturalWidth, h = im.naturalHeight, src = im;
+    while (w > 48 && h > 12) {
+      w = Math.round(w / 2); h = Math.round(h / 2);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const x = cv.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(src, 0, 0, w, h); lv.push(cv); src = cv;
+    }
+    return (im._mips = lv);
+  }
+  const pick = (im, wDev) => { const lv = mipOf(im); let p = lv[0]; for (const c of lv) { if ((c.naturalWidth || c.width) >= wDev) p = c; else break; } return p; };
 
   const canvas = document.getElementById('wall'), ctx = canvas.getContext('2d');
 
@@ -447,7 +461,7 @@
       const fill = fillCand.filter(c => Math.abs(c.x) < hx && Math.abs(c.y) < hy).sort((p, q) => p.ring - q.ring || p.frac - q.frac);
       const r0 = Math.min(...fill.map(c => c.ring)), r1 = Math.max(...fill.map(c => c.ring));
       // "the less recognizable ones": the end of his list, never a name anyone would spot twice.
-      const POOL = ORDER.slice(-54).filter(id => !/incyte|apple|salesforce|tonys|disney/.test(id));
+      const POOL = ORDER.slice(-54).filter(id => !/incyte|apple|salesforce|tonys|disney|ferring/.test(id));
       const placed = {};
       for (const c of cells) (placed[c.id] = placed[c.id] || []).push(c);
       fill.forEach((c, i) => {
@@ -536,13 +550,19 @@
   const introText = document.getElementById('intro');
   let videoT = null, introT = null;              // introT: the opening's own clock (the page plays it apart from the scroll)                             // set in video mode: the clock is the frame time, not the wall clock
   const elapsed = () => videoT !== null ? videoT : t0 ? (performance.now() - t0) / 1000 : 0;
+  // The page's final add: the last ring, the logos past it and the repeats each
+  // fade in where they stand, at a random moment through the whole move into the full screen (they had all popped in its
+  // first split second, a ripple from the centre).
+  const softAdd = c => !VIDEO && (c.dup || c.ring >= WALL);
+  const softIn = (c, s) => clamp((s - (WALL - 2) - 0.03 - 0.6 * c.rnd) / 0.35);
   function reveal(c, s) {
+    if (softAdd(c) && c.ring > 1) return softIn(c, s);
     if (c.ring <= 1 && !c.dup) return t0 ? clamp(((introT !== null ? introT : elapsed()) - c.delay) / POP) : 0;
     if (c.dup) {
       // The full page fills on its own clock, rippling outward ring by ring (the video).
       if (VIDEO && FILL0 !== null && videoT !== null) return clamp((videoT - FILL0 - (0.75 * c.dupK + 0.25 * c.rnd) * FILLD * 0.72) / (FILLD * 0.28));
-      // The page: the repeats ripple outward during the move into the last pause, all in as it lands.
-      return clamp((s - (WALL - 2) - 0.1 - (0.55 * c.dupK + 0.2 * c.rnd)) / 0.15);
+      // The page: the repeats fade in at scattered moments through the move into the last pause (below).
+      return softIn(c, s);
     }
     // More chaos spreads each ring's pops wider across its moment.
     const spread = 0.4 + 0.35 * CHAOS;
@@ -639,9 +659,11 @@
       const h40 = slot.offsetHeight;
       // (The ALT ending never widens into the line, so its slot may be taller than the line's brackets.)
       const wTarget = vw < 700 ? vw * 0.74 : vw * (ALT ? 0.4 : 0.34);
-      const sfs = clamp(ALT ? 40 * wTarget / slot.offsetWidth : Math.min(40 * wTarget / slot.offsetWidth, 40 * bh / (h40 + 44)), 14, 80);
+      // The brackets keep one size from YOUR LOGO HERE to the line: the slot is sized so its text, at its own closer spacing, fills the line's brackets (never taller than them).
+      const fitLine = (textW + 2 * gap) / (slot.offsetWidth / 40 + 0.9);
+      const sfs = clamp(ALT ? 40 * wTarget / slot.offsetWidth : Math.min(fitLine, 40 * bh / (h40 + 24)), 14, 80);   // room above and below like the line's (0.3 of its size each way)
       slot.style.fontSize = `${sfs.toFixed(1)}px`;
-      slotW = slot.offsetWidth; bhSlot = Math.round(slot.offsetHeight + sfs * 1.1); if (!ALT) bhSlot = Math.min(bh, bhSlot); gapSlot = Math.round(sfs * 0.45);   // closer, was 0.7
+      slotW = slot.offsetWidth; bhSlot = Math.round(slot.offsetHeight + sfs * 1.1); if (!ALT) bhSlot = bh; gapSlot = Math.round(sfs * 0.45);   // closer, was 0.7
     }
     bhNow = 0; setBrackets(END_LOGO ? bhSlot : bh);
   }
@@ -660,12 +682,17 @@
   // The brackets appear closed in the middle of the target logo and sweep outward: where they pass, the logo
   // is wiped away and the words show through.
   const openOf = o => softBack(clamp((o - 0.08) / 0.62));
+  // The swap to the line and the brackets' wipe away run as one move: the swap speeds up and ends still moving, the wipe starts at speed and
+  // eases out (both were eased in and out, so the motion came to a stop where they meet).
+  const SW_R = 0.35, swapEase = u => u < SW_R ? u * u / (2 * SW_R) / (1 - SW_R / 2) : (u - SW_R / 2) / (1 - SW_R / 2);
+  const wipeEase = u => 1 - swapEase(1 - u);
   // With the slot: the brackets first open to the slot's width, then the swap carries them out to the line's.
   // Worked out before the logos are placed, so the row parts in step with the brackets.
   function reach() {
-    const e = ALT ? 0 : END_LOGO ? inOut(clamp(SWAPP)) : 1;
-    const half = END_LOGO ? slotW / 2 + (textW / 2 - slotW / 2) * e : textW / 2;
-    const gp = END_LOGO ? gapSlot + (gap - gapSlot) * e : gap;
+    const e = ALT ? 0 : END_LOGO ? swapEase(clamp(SWAPP)) : 1;
+    // One bracket size throughout; only the ALT ending keeps the slot's own brackets.
+    const half = END_LOGO && ALT ? slotW / 2 : textW / 2;
+    const gp = END_LOGO && ALT ? gapSlot : gap;
     halfNow = half + gp + bw;
     return { e, half, gp };
   }
@@ -676,7 +703,7 @@
     const spread = (half + gp) * openOf(o);
     // At the end the brackets wipe away the way YOUR LOGO HERE did, from the inside out, so the line is left alone
     //.
-    const be = inOut(clamp(ENDP * FADE_D / 0.7));
+    const be = wipeEase(clamp(ENDP * FADE_D / 0.7));
     bl.style.opacity = br.style.opacity = (be >= 1 ? 0 : clamp(o * 14)).toFixed(3);
     // The wipe runs along each bracket's height, from its middle out to both ends (the slot's wipe ran from the middle
     // out too), so the strokes keep their full weight to the last.
@@ -745,7 +772,7 @@
     // distance from the bracket on both sides, whatever its width; the rest of that side of the row moves with it.
     const op = clamp(openOf(openT)), shift = { '-1': 0, '1': 0 };
     if (op > 0) {
-      const txs = cx + (target.x - cam.x) * scale, gapPx = 0.1 * W * scale;
+      const txs = cx + (target.x - cam.x) * scale, gapPx = 0.25 * W * scale;   // was 0.1
       for (const c of cells) {
         if (c === target || Math.abs(c.y - target.y) > 1e-6 || Math.round(Math.abs(c.x - target.x) / W) !== 1) continue;
         const side = Math.sign(c.x - target.x), w = c.w * scale * boost;
@@ -761,8 +788,9 @@
       const t = reveal(c, s);
       if (t <= 0) continue;
       // Each logo flies in from its own direction with its own bounce and a twist that settles; CHAOS scales all three.
-      const settle = 1 - outCubic(t), ang = c.r2 * Math.PI * 2;
-      const e = reduce ? outCubic(t) : outBackK(t, 1.55 + (c.r4 - 0.5) * 2.2 * CHAOS), p = 0.86 + 0.14 * outCubic(t);
+      const soft = softAdd(c) && c.ring > 1;   // the final add fades in where it stands: no flight, bounce or twist
+      const settle = soft ? 0 : 1 - outCubic(t), ang = c.r2 * Math.PI * 2;
+      const e = soft ? 0.8 + 0.2 * outCubic(t) : reduce ? outCubic(t) : outBackK(t, 1.55 + (c.r4 - 0.5) * 2.2 * CHAOS), p = soft ? 1 : 0.86 + 0.14 * outCubic(t);
       const jx = Math.cos(ang) * 0.35 * W * CHAOS * settle, jy = Math.sin(ang) * 0.35 * H * CHAOS * settle;
       const rot = c === target ? 0 : (c.r3 - 0.5) * 0.5 * CHAOS * settle;
       let x = cx + (c.x * p + jx - cam.x) * scale; const y = cy + (c.y * p + jy - cam.y) * scale;
@@ -779,7 +807,7 @@
       const sz = (0.5 + 0.5 * e) * scale * boost * (1 - 0.12 * gone), w = c.w * sz, h = c.h * sz;
       if (x + w / 2 < 0 || x - w / 2 > vw || y + h / 2 < 0 || y - h / 2 > vh) continue;
       // Every logo full white, those cut by the screen's edge too. The edge fade that dimmed cut logos is gone.
-      let a = clamp(t * 1.8) * (1 - gone);
+      let a = (soft ? smooth(t) : clamp(t * 1.8)) * (1 - gone);
       if (END_DIM > 0 && c !== target) {
         // A further fade at the end plus a soft gradient: darkest right round the line, easing off toward the edges.
         const e2 = smooth(clamp((z - 0.6) / 0.4)), dx = (x - vw / 2) / (vw * 0.5), dy = (y - vh / 2) / (vh * 0.5);
@@ -788,7 +816,8 @@
       }
       if (c === target) { tx = x; ty = y; a *= 1 - smooth(clamp((openT - 0.6) / 0.3)); } else a *= fadeRest;
       if (a <= 0.01) continue;
-      const im = imgs[c.id]; if (!im.complete || !im.naturalWidth) continue;
+      const im0 = imgs[c.id]; if (!im0.complete || !im0.naturalWidth) continue;
+      const im = pick(im0, w * dpr);
       if (t > 0.5) count++;
       ctx.globalAlpha = a;
       if (c === target && wipe > 0) {
@@ -900,7 +929,7 @@
       // Since 16 Dec the page's moves share one zoom speed instead of one length: the 9 to 25
       // move keeps its 1.456 s and the rest take as long as their zoom needs at that speed (the later rings zoom less,
       // so they come quicker), and each pause is a short 0.1 s beat ("less time in between each stop").
-      const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0.1;
+      const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0.03;
       const steps = PAGE ? WALL - 1 : Math.min(Math.round(P.steps), WALL - 1), r = PAGE ? 1 : P.speedup;
       FLOW_FROM = steps + 2; END_DIM = P.endDim;
       // A crescendo: each ring's burst and each beat is r times the one before, so the build accelerates.
@@ -910,14 +939,16 @@
       const dL = k => Math.abs(Math.log(scales[k] / scales[k + 1]));
       // One zoom speed on every screen: 0.3125 (log of the zoom) a second, the 9 to 25 move's own on a Mac (0.455 in
       // 1.456 s). A move with no zoom (a phone's first, which only grows downward) keeps the 1.456 s for its pops.
-      const RATE = 0.3125;
+      // Since 17 Dec: the soft ends are halved (RAMP 0.1) and the beat is
+      // 0.03 s, with the average raised so the top speed he has seen stays the same (0.3125 / 0.8 = 0.3516 / 0.9).
+      const RATE = 0.3516;
       const burst = PAGE ? w.map((_, i) => i >= steps || dL(i) < 0.05 ? PHASE : clamp(dL(i) / RATE, 0.45, 2.2)) : w.map(x => avail * x / wSum);
       // A paused ring starts from rest, peaks early (a third of the way, 1.9 times its average speed) and settles long
       // into its beat: punchy but smooth, never whipping in or stopping dead (measured against 4.2x for the old curve).
       const punch = u => 0.5 - 0.5 * Math.cos(Math.PI * (1 - Math.pow(1 - u, 1.1)));
       // The page: a steady zoom with short soft ends (a fifth of the move each way), so every move runs at the same
       // speed (1.25 times its average) and only slows right at a pause.
-      const RAMP = 0.2, even = u => u < RAMP ? u * u / (2 * RAMP) / (1 - RAMP)
+      const RAMP = 0.1, even = u => u < RAMP ? u * u / (2 * RAMP) / (1 - RAMP)
         : u > 1 - RAMP ? 1 - (1 - u) * (1 - u) / (2 * RAMP) / (1 - RAMP) : (u - RAMP / 2) / (1 - RAMP);
       // Each logo keeps the pop length the 9 to 25 move gave it ("The timing of the logos actually popping on screen
       // is nice"), scattered across its own, shorter, move.
@@ -1107,9 +1138,9 @@
         const atSlot = Math.abs(px0(pushEnd) - px) < 3 && sT < tEnd - 1e-3;
         const atStop = (sT < PUSH0 && stops.some(t => Math.abs(px0(t) - px) < 1.5)) || atSlot;
         if (atStop && !wasAt) arrivedAt = now; wasAt = atStop;
-        const play = auto && !reduce && !gated && !pushDown && !pushUp && !touching && sT < tEnd && (!atStop || now - arrivedAt > (atSlot ? 1500 : 1000)) && (
+        const play = auto && !reduce && !gated && !pushDown && !pushUp && !touching && sT < tEnd && (!atStop || now - arrivedAt > (atSlot ? 1500 : 400)) && (
           (sT >= s1 - 2e-3 && now - lastOwn > 1500) ||
-          (sT < s1 - 2e-3 && now - Math.max(lastOwn, landedAt) > 3000));
+          (sT < s1 - 2e-3 && now - Math.max(lastOwn, landedAt) > 400));
         // Let go between two resting points (no move of his own for 0.15 s, no finger on the screen): the page carries
         // on the way it was going to the next one; past the last one going down, on into the repeats and the end.
         let glideTo = null;
@@ -1220,7 +1251,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=8' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=9' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');

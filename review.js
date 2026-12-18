@@ -10,7 +10,7 @@
   // The web app's URL (ends in /exec), from the one-time Sheet setup (review-notes/ in the project). Empty: Send says the Sheet is not linked yet.
   const NOTES_URL = 'https://script.google.com/macros/s/AKfycbwuHAEBkOlX5vSWqgI5hYDZSM0jk90o7swrGBVkER12PRKy8MVBO7mPE5qFvvxZJ0Uddg/exec';
   const KEY = 'msp-review-1';                  // must match KEY in review-notes/Code.gs
-  const VERSION = 'v8, live page (16 Dec 2026)';
+  const VERSION = 'v9, live page (17 Dec 2026)';
   const STORE = 'msp-review-notes', NAME = 'msp-review-name';
   const q = new URLSearchParams(location.search), TEST = q.has('reviewtest');
   const $ = (sel, el = document) => el.querySelector(sel);

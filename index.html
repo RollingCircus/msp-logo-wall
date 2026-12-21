@@ -15,7 +15,7 @@
     --serif: "Playfair Display", Georgia, "Times New Roman", serif;
     --sans: Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   }
-  html[data-look="stage"] { --bg: #0B0B0E; --bg2: #16161B; --fg: #FFFFFF; --muted: rgba(255,255,255,.55); --bracket: #FFFFFF; --glass: rgba(30,30,36,.62); --line: rgba(255,255,255,.14); }
+  html[data-look="stage"] { --bg: #000000; --bg2: #000000; --fg: #FFFFFF; --muted: rgba(255,255,255,.55); --bracket: #FFFFFF; --glass: rgba(30,30,36,.62); --line: rgba(255,255,255,.14); }
   html[data-look="blue"]  { --bg: #69B4FA; --bg2: #7DBFFB; --fg: #FFFFFF; --muted: rgba(255,255,255,.8);  --bracket: #FFFFFF;   --glass: rgba(40,110,190,.42); --line: rgba(255,255,255,.35); }
   html[data-look="paper"] { --bg: #F3EEE4; --bg2: #FBF8F2; --fg: #1A1714; --muted: rgba(26,23,20,.55);   --bracket: var(--azure); --glass: rgba(255,252,246,.7); --line: rgba(26,23,20,.14); }
 
@@ -56,7 +56,7 @@
     background: radial-gradient(60% 55% at 50% 50%, var(--bg2) 0%, transparent 70%); }
   .grain { position: absolute; inset: -50%; pointer-events: none; opacity: .05; mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
-  html[data-look="stage"] .grain { opacity: .07; }
+  html[data-look="stage"] .grain { opacity: 0; }   /* no centre glow (--bg2), no grain */
 
   /* The line and its brackets */
   .company { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
@@ -704,14 +704,15 @@
     // At the end the brackets wipe away the way YOUR LOGO HERE did, from the inside out, so the line is left alone
     //.
     const be = wipeEase(clamp(ENDP * FADE_D / 0.7));
-    bl.style.opacity = br.style.opacity = (be >= 1 ? 0 : clamp(o * 14)).toFixed(3);
-    // The wipe runs along each bracket's height, from its middle out to both ends (the slot's wipe ran from the middle
-    // out too), so the strokes keep their full weight to the last.
-    if (be > 0 && be < 1) {
-      const H2 = bhNow / 2, f = Math.max(12, bhNow * 0.14), r = (H2 + f) * be, px = v => `${v.toFixed(1)}px`;
-      const m = `linear-gradient(180deg, #000 calc(50% - ${px(r + f)}), transparent calc(50% - ${px(r)}), transparent calc(50% + ${px(r)}), #000 calc(50% + ${px(r + f)}))`;
-      bl.style.webkitMaskImage = bl.style.maskImage = br.style.webkitMaskImage = br.style.maskImage = m;
-    } else bl.style.webkitMaskImage = bl.style.maskImage = br.style.webkitMaskImage = br.style.maskImage = 'none';
+    // Each bracket leaves whole, pushed out to its own side and fading as it goes. It keeps its full size, weight and shape to the last frame it is seen.
+    // Two earlier ways of taking them away both read as the brackets changing: a wipe across them ate the upright stroke
+    // ("The brackets currently get thinner", 15 Dec), and a wipe along their height left two short corner pieces standing
+    // in the middle of the move.
+    bl.style.opacity = br.style.opacity = (be >= 1 ? 0 : clamp(o * 14) * (1 - be * be)).toFixed(3);
+    const out = (be * (bw + gap) * 1.8).toFixed(1);
+    bl.style.transform = be > 0 ? `translateX(-${out}px)` : '';
+    br.style.transform = be > 0 ? `translateX(${out}px)` : '';
+    bl.style.webkitMaskImage = bl.style.maskImage = br.style.webkitMaskImage = br.style.maskImage = 'none';
     bl.style.left = `${textW / 2 - spread - bw}px`;
     br.style.left = `${textW / 2 + spread}px`;
     for (const id of ['blp', 'brp']) { const path = document.getElementById(id); path.style.strokeDashoffset = (1 - draw) * path.dataset.len; }
@@ -788,7 +789,9 @@
       const t = reveal(c, s);
       if (t <= 0) continue;
       // Each logo flies in from its own direction with its own bounce and a twist that settles; CHAOS scales all three.
-      const soft = softAdd(c) && c.ring > 1;   // the final add fades in where it stands: no flight, bounce or twist
+      // The final add drops in like every other phase: the fade-in-where-it-stands of 17 Dec is gone;
+      // its scattered moments (softIn) stay, so they still arrive one by one through the move.
+      const soft = false;
       const settle = soft ? 0 : 1 - outCubic(t), ang = c.r2 * Math.PI * 2;
       const e = soft ? 0.8 + 0.2 * outCubic(t) : reduce ? outCubic(t) : outBackK(t, 1.55 + (c.r4 - 0.5) * 2.2 * CHAOS), p = soft ? 1 : 0.86 + 0.14 * outCubic(t);
       const jx = Math.cos(ang) * 0.35 * W * CHAOS * settle, jy = Math.sin(ang) * 0.35 * H * CHAOS * settle;
@@ -953,7 +956,10 @@
       // Each logo keeps the pop length the 9 to 25 move gave it ("The timing of the logos actually popping on screen
       // is nice"), scattered across its own, shorter, move.
       const spread = 0.4 + 0.35 * CHAOS;
-      POPW = PAGE ? burst.map(d => Math.min(1, (1 - spread) * PHASE / d)) : null;
+      // Each logo keeps that pop length while it fits, but never more than 55% of its own move, so there is always
+      // 45% left to scatter the starts across. The first three moves are long
+      // enough to be unchanged.
+      POPW = PAGE ? burst.map(d => Math.min(0.55, (1 - spread) * PHASE / d)) : null;
       for (let i = 0; i < steps; i++) { segs.push([t, t + burst[i], s, s + 1, PAGE ? even : punch]); t += burst[i] + beats[i]; s += 1; }
       // The page: the last pause is the full screen, so the last stage is reached the moment that pause lands (no move).
       if (PAGE) { const tl = t - beats[steps - 1]; segs.push([tl, tl, WALL - 1, WALL, u => u]); }
@@ -975,7 +981,8 @@
       for (let u = 0; u <= 1; u += 0.001) if ((diveL(u) - L0) / (L1 - L0) > 0.22) { tOpen = tZoom + u * P.zoom; break; }
       t = Math.max(t, tLand);
       // The line has landed (wipe, 0.25 s wait, 0.75 s swap); then the end: brackets wipe, the other logos fade out.
-      tLine = tOpen + P.open + 1; tFade = ALT ? Infinity : tLine;
+      // The slot holds 2 s before the swap: 1.25 s still, then the 0.75 s wipe into the line.
+      tLine = tOpen + P.open + 2; tFade = ALT ? Infinity : tLine;
       DUR = Math.round(Math.max(t, tOpen + P.open, ALT ? 0 : tFade + FADE_D) * 100 + P.endHold * 100) / 100;
       window.VIDEO.duration = DUR;
     }
@@ -1018,7 +1025,7 @@
         }
         drift.x = drift.y = mouse.x = mouse.y = 0;
         openT = o !== undefined ? o : clamp((t - tOpen) / P.open);
-        if (o === undefined) SWAPP = clamp((t - tOpen - P.open - 0.25) / 0.75);
+        if (o === undefined) SWAPP = clamp((t - tOpen - P.open - 1.25) / 0.75);
         ENDP = clamp((t - tFade) / FADE_D);
         render();
         return true;
@@ -1150,6 +1157,13 @@
           if (!at) glideTo = goingDown ? (stops.find(t => px0(t) > px + 1.5) ?? PUSH0 + 0.02) : [...stops].reverse().find(t => px0(t) < px - 1.5);
           if (glideTo !== undefined && glideTo !== null) glideTo = px0(glideTo); else glideTo = null;
         }
+        // The end holds no good still frame: the swap and the brackets' wipe are both half-states, and with auto scroll
+        // off a flick that ran out inside one simply stopped there. Auto scroll stays off everywhere else; here, a quarter second
+        // after the last move, the page finishes the end the way it was going - on to the line alone, or back to
+        // [YOUR LOGO HERE] whole in its brackets.
+        const tSlot = tLine - 0.75;                      // the slot open and still, just before the swap starts
+        if (!ALT && !reduce && !touching && !gated && glideTo === null && now - lastOwn > 250
+            && sT > tSlot + 1e-3 && sT < tEnd - 1e-3) glideTo = px0(goingDown ? tEnd : tSlot);
         // Let go part way through the end: on to the line alone, or back to the line in its brackets.
         // (Only once clear of the resting point itself, where the page waits 1.5 s.)
         if (auto && !pushDown && !pushUp && !play && !touching && now - lastOwn > 150 && px > px0(pushEnd) + 3 && sT < tEnd - 1e-3)
@@ -1174,7 +1188,7 @@
       };
       requestAnimationFrame(loop);
       // For the review notes layer: read the frame on screen, find the frame at a time, and jump the page to a frame.
-      const at = (t, it) => ({ T: t, t, o: clamp((t - tOpen) / P.open), swap: clamp((t - tOpen - P.open - 0.25) / 0.75), it });
+      const at = (t, it) => ({ T: t, t, o: clamp((t - tOpen) / P.open), swap: clamp((t - tOpen - P.open - 1.25) / 0.75), it });
       window.VIDEO.page = {
         auto: false,   // off
         get dur() { return tStart + span; },
@@ -1251,7 +1265,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=9' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=10' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');

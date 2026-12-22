@@ -37,8 +37,8 @@
   .tveil { position: absolute; left: 0; right: 0; top: 0; height: 150px; pointer-events: none; opacity: 0;
     background: linear-gradient(var(--bg) calc(100% - 18px), transparent); }   /* solid to just above the pauses, a soft edge */
   .mark { display: flex; align-items: center; gap: 12px; color: var(--fg); text-decoration: none; }
-  .mark img { display: block; height: 49px; width: auto; }
-  @media (max-width: 640px) { .mark img { height: 42px; } }
+  .mark img { display: block; height: 54px; width: auto; }
+  @media (max-width: 640px) { .mark img { height: 46px; } }
   nav { display: flex; gap: clamp(18px, 3vw, 36px); }
   nav a { color: var(--fg); text-decoration: none; font: 500 14px/1 var(--sans); letter-spacing: .02em; position: relative; padding: 6px 0; }
   nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
@@ -145,7 +145,7 @@
 <body>
 <header class="top">
   <a class="mark" href="#" title="Matt Schick Productions">
-    <img src="msp-logo.svg?v=1" alt="Matt Schick Productions" width="262" height="49">   <!-- the SMALL version (sturdier lines): matt-schick-logo/, round 2, 22 Dec -->
+    <img src="msp-logo.svg?v=2" alt="Matt Schick Productions" width="287" height="54">   <!-- all six lines, cut a little heavier for this size: matt-schick-logo/, round 2, 22 Dec -->
   </a>
   <nav>
     <a href="#">Work</a><a href="#">About</a><a href="#contact">Contact</a>

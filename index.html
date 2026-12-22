@@ -67,7 +67,7 @@
   .company h1 .w { display: inline-block; opacity: 0; padding: .3em .12em; margin: -.3em -.12em; }
   .company h1 .nb { display: none; }
   @media (max-width: 700px) { .company h1 { font-size: clamp(38px, 12vw, 64px); } .company h1 .nb { display: inline; } }
-  .bracket { position: absolute; top: 50%; overflow: visible; opacity: 0; }
+  .bracket { position: absolute; left: 0; top: 50%; overflow: visible; opacity: 0; }
   /* The test ending (?end=logo): an empty logo slot in the brackets, the line beneath */
   .company .slot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; opacity: 0;
     font: 800 40px/1.1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); }
@@ -219,7 +219,11 @@
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = 1, H = 0.6;                          // one cell, in world units
-  const HOLD = 160;                              // how long the finished line stays put, in percent of a screen
+  // Version 2 (?v2, 22 Dec): Claude's own improvements on top of the reviewed page, for comparing side by side. Four things, each
+  // marked V2: motion blur, even gaps in the parting row, less empty scroll after the end, and no drawing while nothing
+  // moves. Without ?v2 the page has the reviewer's notes only.
+  const V2 = new URLSearchParams(location.search).has('v2');
+  const HOLD = V2 ? 70 : 160;                    // how long the finished line stays put, in percent of a screen
   const state = { layout: 'square', look: 'stage' };   // the box by default
   const COLORS = { stage: { fg: [255, 255, 255], acc: [0, 168, 255] }, blue: { fg: [255, 255, 255], acc: [255, 255, 255] }, paper: { fg: [26, 23, 20], acc: [0, 168, 255] } };
   let STAGES = 7, WALL = 5, fullRings = 5, N1 = 6;   // stage 0: centre + first ring; then a ring a stage; WALL: the rest; last: the zoom; N1: logos round the centre
@@ -266,6 +270,14 @@
     return (im._mips = lv);
   }
   const pick = (im, wDev) => { const lv = mipOf(im); let p = lv[0]; for (const c of lv) { if ((c.naturalWidth || c.width) >= wDev) p = c; else break; } return p; };
+
+  // All of them made up front, a few per frame while the page waits on "Clients include:", not each at the moment its logo
+  // first drops in (that put the slowest frames right where the later rings land: part of Matt's 22 Dec judder note).
+  function warm(kind) {
+    const list = Object.values(imageSet(kind)); let i = 0;
+    const some = () => { const t = performance.now(); while (i < list.length && performance.now() - t < 5) mipOf(list[i++]); if (i < list.length) setTimeout(some, 8); };
+    some();
+  }
 
   const canvas = document.getElementById('wall'), ctx = canvas.getContext('2d');
 
@@ -604,7 +616,10 @@
     // Through the dive it rides the zoom up and off the top like part of the picture, while it fades, so the logos
     // rushing outward never pass under it.
     if (z > 0 && DIVE) { y = cy + ((y - DIVE.cy) / DIVE.S0 - cam.y) * scale; sc *= scale / DIVE.S0; }
-    overEl.style.transform = `translate(-50%, calc(${y.toFixed(1)}px - 50%)) scale(${sc.toFixed(4)})`;
+    // Its own layer while it moves, so its letters glide as one image; drawn sharp again at its two resting places.
+    const moves = (rise > 0 && rise < 1) || (up > 0 && up < 1) || z > 0;
+    overEl.style.willChange = moves ? 'transform' : 'auto';
+    overEl.style.transform = `translate(-50%, calc(${y.toFixed(2)}px - 50%)) scale(${sc.toFixed(5)})`;
     return a;
   }
 
@@ -709,12 +724,11 @@
     // ("The brackets currently get thinner", 15 Dec), and a wipe along their height left two short corner pieces standing
     // in the middle of the move.
     bl.style.opacity = br.style.opacity = (be >= 1 ? 0 : clamp(o * 14) * (1 - be * be)).toFixed(3);
-    const out = (be * (bw + gap) * 1.8).toFixed(1);
-    bl.style.transform = be > 0 ? `translateX(-${out}px)` : '';
-    br.style.transform = be > 0 ? `translateX(${out}px)` : '';
+    // Placed by transform alone: moved by their left edge they snapped from whole pixel to whole pixel as they opened.
+    const out = be * (bw + gap) * 1.8;
+    bl.style.transform = `translateX(${(textW / 2 - spread - bw - out).toFixed(2)}px)`;
+    br.style.transform = `translateX(${(textW / 2 + spread + out).toFixed(2)}px)`;
     bl.style.webkitMaskImage = bl.style.maskImage = br.style.webkitMaskImage = br.style.maskImage = 'none';
-    bl.style.left = `${textW / 2 - spread - bw}px`;
-    br.style.left = `${textW / 2 + spread}px`;
     for (const id of ['blp', 'brp']) { const path = document.getElementById(id); path.style.strokeDashoffset = (1 - draw) * path.dataset.len; }
     if (!END_LOGO) {
       const edge = Math.max(0, textW / 2 - spread);
@@ -752,6 +766,7 @@
   }
   const caption = document.getElementById('caption'), capVeil = document.getElementById('capveil');
 
+  let SUB = null;                                 // V2: which of a blurred frame's moments is being drawn: { i, n }
   function render() {
     const s = shown, cam = camOverride || camera(s), scale = cam.scale;
     const imgs = imageSet(lookInk());
@@ -782,7 +797,9 @@
       }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, vw, vh);
+    if (!SUB || SUB.i === 0) ctx.clearRect(0, 0, vw, vh);
+    ctx.globalCompositeOperation = SUB ? 'lighter' : 'source-over';   // V2's motion blur: the moments add up to one picture
+    const share = SUB ? 1 / SUB.n : 1;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     let count = 0, tx = vw / 2, ty = vh / 2;
     for (const c of cells) {
@@ -801,7 +818,7 @@
         // The next logos out move most of the way with their neighbour, so they stay in frame at the edges instead
         // of leaving gaps.
         const step = Math.round(Math.abs(c.x - target.x) / W);
-        x += shift[Math.sign(c.x - target.x)] * (step <= 1 ? 1 : step === 2 ? 0.85 : 0.6);
+        x += shift[Math.sign(c.x - target.x)] * (step <= 1 ? 1 : step === 2 || V2 ? 0.85 : 0.6);   // V2: from the second logo out the row moves as one (Adobe and Tannen's ran into each other)
       }
       // The end: "when you continue scrolling, the rest of the logos fade away sporadically (the same
       // cadence as they appeared) so "you'll be in good company." is the only thing left on the screen."
@@ -817,12 +834,15 @@
         const near = 1 - smooth(clamp(Math.sqrt(dx * dx + dy * dy)));
         a *= 1 - e2 * END_DIM * (1 + 1.4 * near);
       }
-      if (c === target) { tx = x; ty = y; a *= 1 - smooth(clamp((openT - 0.6) / 0.3)); } else a *= fadeRest;
+      // The centre logo fades out as the dive begins and is gone the moment before the brackets open (z 0.22) in its place
+      //. It used to
+      // stay whole while the brackets grew out of its middle. The video keeps its own handover.
+      if (c === target) { tx = x; ty = y; a *= VIDEO ? 1 - smooth(clamp((openT - 0.6) / 0.3)) : 1 - smooth(clamp((z - 0.015) / 0.185)); } else a *= fadeRest;
       if (a <= 0.01) continue;
       const im0 = imgs[c.id]; if (!im0.complete || !im0.naturalWidth) continue;
       const im = pick(im0, w * dpr);
       if (t > 0.5) count++;
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = a * share;
       if (c === target && wipe > 0) {
         // Only the parts of the logo the brackets have not reached yet.
         ctx.save(); ctx.beginPath();
@@ -833,7 +853,8 @@
         ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
       } else ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (SUB && SUB.i < SUB.n - 1) return;          // the words, brackets and title are set once, on the frame's own moment
     const titleA = drawTitle(s, cam, scale, cy, z);
     // The line rides the zoom where the target logo was, growing with it until it lands full size.
     // Once it has landed the line stays exactly full size and still while the logos behind keep their slow push-in:
@@ -842,7 +863,7 @@
     if (openT > 0) {
       const kl = PUSHK > 1 || k > 0.9995 ? 1 : k;
       company.style.transform = kl === 1 && Math.abs(tx - vw / 2) < 0.5 && Math.abs(ty - vh / 2 - lift) < 0.5 ? 'translate(-50%, -50%)'
-        : `translate(calc(-50% + ${(tx - vw / 2).toFixed(1)}px), calc(-50% + ${(ty - vh / 2 - lift * kl).toFixed(1)}px)) scale(${kl.toFixed(4)})`;
+        : `translate(calc(-50% + ${(tx - vw / 2).toFixed(2)}px), calc(-50% + ${(ty - vh / 2 - lift * kl).toFixed(2)}px)) scale(${kl.toFixed(4)})`;
       company.style.willChange = kl < 1 ? 'transform' : 'auto';
     }
     drawCompany(openT);
@@ -932,7 +953,7 @@
       // Since 16 Dec the page's moves share one zoom speed instead of one length: the 9 to 25
       // move keeps its 1.456 s and the rest take as long as their zoom needs at that speed (the later rings zoom less,
       // so they come quicker), and each pause is a short 0.1 s beat ("less time in between each stop").
-      const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0.03;
+      const PAGE = !VIDEO, PHASE = 1.456, PAGE_BEAT = 0;
       const steps = PAGE ? WALL - 1 : Math.min(Math.round(P.steps), WALL - 1), r = PAGE ? 1 : P.speedup;
       FLOW_FROM = steps + 2; END_DIM = P.endDim;
       // A crescendo: each ring's burst and each beat is r times the one before, so the build accelerates.
@@ -944,15 +965,24 @@
       // 1.456 s). A move with no zoom (a phone's first, which only grows downward) keeps the 1.456 s for its pops.
       // Since 17 Dec: the soft ends are halved (RAMP 0.1) and the beat is
       // 0.03 s, with the average raised so the top speed he has seen stays the same (0.3125 / 0.8 = 0.3516 / 0.9).
-      const RATE = 0.3516;
-      const burst = PAGE ? w.map((_, i) => i >= steps || dL(i) < 0.05 ? PHASE : clamp(dL(i) / RATE, 0.45, 2.2)) : w.map(x => avail * x / wSum);
+      // Since 22 Dec: with the ends
+      // that short, the zoom fell to a standstill and was back at full speed within 1 to 4 frames of a normal scroll, which
+      // the eye reads as dropped frames. The zoom now flows through each stop: it eases down to DIP of its speed and up again
+      // over 2 x SOFT seconds, never to a halt, in no more time than before. Only the last move, into the full screen, comes
+      // to rest (the dive turns the camera round there). VTOP is the same top speed as before.
+      const VTOP = 0.3516 / 0.9, DIP = 0.45, SOFT = 0.22, floorAt = i => i >= steps - 1 ? 0 : DIP;
+      const lost = f => (1 - f) * SOFT / 2;         // the time a soft end costs
+      const burst = PAGE ? w.map((_, i) => i >= steps || dL(i) < 0.05 ? PHASE : clamp(dL(i) / VTOP + lost(DIP) + lost(floorAt(i)), 0.45, 2.2)) : w.map(x => avail * x / wSum);
+      // One move of d seconds, from fa of full speed at its start to fb at its end (raised-cosine ramps, so the speed itself
+      // has no corners).
+      const glide = (d, fa, fb) => {
+        const D = Math.min(SOFT, d / 2), part = (x, f) => x < D ? x - (1 - f) / 2 * (x + D / Math.PI * Math.sin(Math.PI * x / D)) : x - (1 - f) * D / 2;
+        const all = d - (1 - fa) * D / 2 - (1 - fb) * D / 2;
+        return u => { const x = u * d; return x <= d / 2 ? part(x, fa) / all : 1 - part(d - x, fb) / all; };
+      };
       // A paused ring starts from rest, peaks early (a third of the way, 1.9 times its average speed) and settles long
       // into its beat: punchy but smooth, never whipping in or stopping dead (measured against 4.2x for the old curve).
       const punch = u => 0.5 - 0.5 * Math.cos(Math.PI * (1 - Math.pow(1 - u, 1.1)));
-      // The page: a steady zoom with short soft ends (a fifth of the move each way), so every move runs at the same
-      // speed (1.25 times its average) and only slows right at a pause.
-      const RAMP = 0.1, even = u => u < RAMP ? u * u / (2 * RAMP) / (1 - RAMP)
-        : u > 1 - RAMP ? 1 - (1 - u) * (1 - u) / (2 * RAMP) / (1 - RAMP) : (u - RAMP / 2) / (1 - RAMP);
       // Each logo keeps the pop length the 9 to 25 move gave it ("The timing of the logos actually popping on screen
       // is nice"), scattered across its own, shorter, move.
       const spread = 0.4 + 0.35 * CHAOS;
@@ -960,7 +990,7 @@
       // 45% left to scatter the starts across. The first three moves are long
       // enough to be unchanged.
       POPW = PAGE ? burst.map(d => Math.min(0.55, (1 - spread) * PHASE / d)) : null;
-      for (let i = 0; i < steps; i++) { segs.push([t, t + burst[i], s, s + 1, PAGE ? even : punch]); t += burst[i] + beats[i]; s += 1; }
+      for (let i = 0; i < steps; i++) { segs.push([t, t + burst[i], s, s + 1, PAGE ? glide(burst[i], DIP, floorAt(i)) : punch]); t += burst[i] + beats[i]; s += 1; }
       // The page: the last pause is the full screen, so the last stage is reached the moment that pause lands (no move).
       if (PAGE) { const tl = t - beats[steps - 1]; segs.push([tl, tl, WALL - 1, WALL, u => u]); }
       const flow = PAGE ? 0 : burst.slice(steps).reduce((a, b) => a + b, 0);
@@ -1010,6 +1040,19 @@
       // How fast the camera zooms at t (log of scale per second): the renderer sizes the blur's snapshot count by it.
       camSpeed(t) { const a = this.probe(t - 0.004).scale, b = this.probe(t + 0.004).scale; return Math.abs(Math.log(b / a)) / 0.008; },
       popping(t) { videoT = t; t0 = 1; const s = stageAt(t); return cells.filter(c => { const r = reveal(c, s); return r > 0.02 && r < 0.98; }).length; },
+      // V2: one frame with motion blur. The logo wall is drawn at several moments over the half frame before t (a 180 degree
+      // shutter, like the video's) and added together, so a fast zoom smears instead of jumping from place to place. The number
+      // of moments follows how far the outermost logos move; a slow or still frame is a single sharp picture.
+      renderBlur(t, from, it, most) {
+        const scaleAt = u => { if (u >= tZoom) return Math.exp(diveL(clamp((u - tZoom) / P.zoom))); return preScale(u); };
+        const move = Math.abs(Math.log(scaleAt(t) / scaleAt(t - (t - from) * 0.5))) * Math.max(vw, vh) / 2;   // px, outermost logo
+        // Sharp up to 3 px, the full shutter from 9 px, eased between, so the blur never switches on; the moments sit at most
+        // about 1.5 px apart (two or three spread wider read as a double image, not a blur).
+        const k = smooth(clamp((move - 3) / 6)), half = t - (t - from) * 0.5 * k, n = Math.min(most, Math.ceil(move * k / 1.5));
+        if (n < 3) { this.render(t, undefined, it); return 1; }
+        for (let i = 0; i < n; i++) { SUB = { i, n }; this.render(half + (t - half) * i / (n - 1), undefined, it); }
+        SUB = null; return n;
+      },
       render(t, o, it) {
         videoT = t; introT = it !== undefined ? it : null; t0 = 1; shown = stageAt(t);
         const d = P.drift / 100;
@@ -1040,7 +1083,7 @@
     if (VIDEO && q.has('preview')) buildPreview();
     const check = () => Object.values(set).every(im => im.complete && im.naturalWidth)
       ? fontsReady.then(() => {
-          plan(); window.VIDEO.ready = true;
+          plan(); window.VIDEO.ready = true; warm(lookInk());
           if (VIDEO) { fitStage(); window.VIDEO.render(0); } else playPage();
         }) : setTimeout(check, 50);
     check();
@@ -1098,11 +1141,13 @@
         }
       };
       size();
-      window.VIDEO.replan = () => { plan(); size(); };
+      window.VIDEO.replan = () => { plan(); size(); dirty = true; };
       document.body.classList.add('ready');
       const unitPx = () => track.offsetHeight / (span * SPS + 100 + HOLD) * SPS;   // px of scroll per second of the timeline
       // The push: whether the visitor last moved down (or not at all), and whether a finger is on the screen.
       let goingDown = true, touching = false, prevPx = null, pushed = 0, carry = 0, lastOwn = 0, vel = 0;
+      let flow = 0;                                  // the smoothing's own speed
+      let drawnT = null, drawnKey = '', most = 20, slowRun = 0;   // V2: the last frame drawn, the blur's budget
       addEventListener('touchstart', () => { touching = true; }, { passive: true });
       addEventListener('touchend', () => { touching = false; }, { passive: true });
       addEventListener('touchcancel', () => { touching = false; }, { passive: true });
@@ -1110,7 +1155,7 @@
         const gap = (now - (last || now)) / 1000, dt = Math.min(0.05, gap); last = now;
         // Review notes (?review): a frozen frame is held exactly until the reviewer plays on.
         const h = window.VIDEO.hold;
-        if (h) { SWAPP = h.swap; window.VIDEO.render(h.t, h.o, h.it); prevPx = null; requestAnimationFrame(loop); return; }
+        if (h) { SWAPP = h.swap; window.VIDEO.render(h.t, h.o, h.it); prevPx = null; drawnT = null; drawnKey = ''; flow = 0; requestAnimationFrame(loop); return; }
         const unit = unitPx();
         const px = -track.getBoundingClientRect().top;
         // The visitor's own move this frame, without our push: any move up stops the push, a move down restarts it.
@@ -1124,7 +1169,16 @@
         // At the top of the page only the opening's clock runs; scrolling takes over from where the next ring starts.
         const sT = tStart + clamp(px / unit, 0, span);
         const goal = px > 0 ? Math.max(tClock, sT) : tClock;
-        shownT = (goal <= tStart && shownT <= tStart) || reduce ? goal : shownT + (goal - shownT) * (1 - Math.exp(-dt * 9));
+        if ((goal <= tStart && shownT <= tStart) || reduce) { shownT = goal; flow = 0; }
+        else {
+          // The picture follows the scroll like a weight on a soft spring (critically damped, so it never overshoots): each
+          // notch of a mouse wheel or uneven flick changes its speed gradually. It used
+          // to jump to a new speed on every notch: measured frame to frame, 47% with a mouse and 25% with a trackpad, now 17%
+          // and 5%, with the same lag behind the finger (about an eighth of a second).
+          const w = 16, off = shownT - goal, k = (flow + w * off) * dt, e = Math.exp(-w * dt);
+          flow = (flow - w * k) * e; shownT = goal + (off + k) * e;
+          if (Math.abs(shownT - goal) < 2e-5 && Math.abs(flow) < 2e-4) { shownT = goal; flow = 0; }
+        }
         // The page never rests where repeats are on screen. From the first repeat to the line landing it keeps moving at the
         // timeline's pace: down, through the full wall, the dive and the wipe; or, if the visitor scrolled up before the
         // line landed, back up to just before the repeats. Once the line has landed (no repeats in view) scrolling up
@@ -1183,7 +1237,15 @@
           if (glideTo !== null && Math.abs(glideTo - px) < 1.5) { n = Math.round(glideTo - px); vel = 0; carry = 0; }
           if (n !== 0) { carry -= n; scrollBy(0, n); pushed = n; }
         } else { carry = 0; vel = 0; }
-        window.VIDEO.render(shownT, undefined, Math.max(clock, shownT));   // the wipe and the swap follow shownT
+        const it = Math.max(clock, shownT);
+        if (V2) {
+          // V2: nothing is drawn while nothing moves (a still page used to redraw all its logos 60 times a second), and the
+          // blur steps down by itself on a machine that cannot keep up.
+          if (gap > 0.024 && drawnT !== shownT) { if (++slowRun > 8) { most = Math.max(1, most >> 1); slowRun = 0; } } else if (slowRun > 0) slowRun -= 0.25;
+          const key = `${shownT.toFixed(5)}|${Math.min(it, introEnd + 0.6).toFixed(3)}|${GATED}`;
+          if (key !== drawnKey || dirty) { dirty = false; window.VIDEO.renderBlur(shownT, drawnT === null || Math.abs(shownT - drawnT) > 0.4 ? shownT : drawnT, it, reduce ? 1 : most); drawnKey = key; }
+          drawnT = shownT;
+        } else window.VIDEO.render(shownT, undefined, it);   // the wipe and the swap follow shownT
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
@@ -1193,13 +1255,13 @@
         auto: false,   // off
         get dur() { return tStart + span; },
         // Play the opening again from the top (the review page's back-to-top button): the title, then the first pops.
-        restart() { gated = true; tGate = tBoot = performance.now(); shownT = 0; prevPx = null; lastOwn = performance.now(); },   // back to the waiting line
+        restart() { flow = 0; drawnT = null; gated = true; tGate = tBoot = performance.now(); shownT = 0; prevPx = null; lastOwn = performance.now(); },   // back to the waiting line
         get marks() { return { dupStart: PUSH0, open: tOpen, land: tLand, end: tEnd, stops: stops.slice() }; },   // for checks: where the push zones start and end
         now() { const ck = gated ? Math.min(HOLD_AT, (performance.now() - tGate) / 1000) : (performance.now() - tBoot) / 1000; return Object.assign(at(shownT, Math.max(ck, shownT)), { px: Math.round(scrollY) }); },
         get gated() { return gated; },
         frameAt(T) { T = clamp(T, 0, tStart + span); return at(T, T); },
         seek(f) {
-          shownT = f.t; prevPx = null; lastOwn = performance.now();   // a jump counts as his move: autoplay waits 1.5 s
+          shownT = f.t; flow = 0; drawnT = null; prevPx = null; lastOwn = performance.now();   // a jump counts as his move: autoplay waits 1.5 s
           scrollTo(0, Math.round(track.offsetTop + (f.t > tStart ? (f.t - tStart) * unitPx() : 0)));
         }
       };
@@ -1265,7 +1327,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=10' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=11' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');

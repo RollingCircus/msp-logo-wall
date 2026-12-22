@@ -10,7 +10,7 @@
   // The web app's URL (ends in /exec), from the one-time Sheet setup (review-notes/ in the project). Empty: Send says the Sheet is not linked yet.
   const NOTES_URL = 'https://script.google.com/macros/s/AKfycbwuHAEBkOlX5vSWqgI5hYDZSM0jk90o7swrGBVkER12PRKy8MVBO7mPE5qFvvxZJ0Uddg/exec';
   const KEY = 'msp-review-1';                  // must match KEY in review-notes/Code.gs
-  const VERSION = 'v10, live page (20 Dec 2026)';
+  const VERSION = new URLSearchParams(location.search).has('v2') ? 'v11, version 2 (22 Dec 2026)' : 'v11, live page (22 Dec 2026)';
   const STORE = 'msp-review-notes', NAME = 'msp-review-name';
   const q = new URLSearchParams(location.search), TEST = q.has('reviewtest');
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -30,8 +30,7 @@
   .rv-bar, .rv-panel, .rv-toast { font: 500 13px/1.35 var(--sans); color: #fff; -webkit-font-smoothing: antialiased; }
   /* The two buttons float over the page, centred on it */
   .rv-bar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
-    display: flex; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(14,14,18,.82);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+    display: flex; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(20,20,24,.96);   /* solid, no blur: a blur over the moving logos is redone every frame */
     border: 1px solid rgba(255,255,255,.12); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
   body.rv-side .rv-bar { left: calc((100% - var(--rv-w)) / 2); }
   body.rv-side { margin-right: var(--rv-w); }
@@ -54,9 +53,9 @@
   /* Auto-scroll switch in the bottom pill; its explanation shows above the pill for a moment, then fades */
   .rv-seg .lab { align-self: center; padding: 0 8px 0 6px; color: rgba(255,255,255,.75); font: 600 13px/1 var(--sans); white-space: nowrap; }
   .rv-hint { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 60; transform: translate(-50%, 8px); opacity: 0;
-    width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 9px 14px; border-radius: 12px; background: rgba(14,14,18,.86); color: rgba(255,255,255,.85);
+    width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 9px 14px; border-radius: 12px; background: rgba(20,20,24,.96); color: rgba(255,255,255,.85);
     font: 500 12.5px/1.35 var(--sans); text-align: center; pointer-events: none; transition: opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1);
-    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,.1); }
+    border: 1px solid rgba(255,255,255,.1); }
   .rv-hint.on { opacity: 1; transform: translate(-50%, 0); }
   body.rv-side .rv-hint { left: calc((100% - var(--rv-w)) / 2); }
   .rv-edgetop { position: fixed; top: 50%; right: 14px; z-index: 63; width: 44px; height: 44px; border-radius: 50%; transform: translateY(-50%);

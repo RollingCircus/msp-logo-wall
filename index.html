@@ -575,8 +575,8 @@
     // In the smooth expansion each ring's pops start early and scatter into the next ring's: one chaotic swell.
     // (the swell's first ring starts on time, so the last paused ring keeps its beat)
     if (c.ring >= FLOW_FROM && !c.dup) return clamp((s - (c.ring - 2) + (c.ring > FLOW_FROM ? 0.45 : 0) - c.rnd * 1.15) / 0.3);
-    // The next ring's logos above the first pause wait until the title over it has gone (the first fifth of the move).
-    if (c.ring === 2 && c.y < titleY) return clamp((s - 0.2 - c.rnd * spread * 0.7) / (0.8 - spread * 0.7));
+    // The next ring's logos above the first pause wait until the title over it has mostly moved up.
+    if (c.ring === 2 && c.y < titleY) { const w0 = VIDEO ? 0.2 : UP_S() * 0.62, w = (1 - w0) * 0.45; return VIDEO ? clamp((s - 0.2 - c.rnd * spread * 0.7) / (0.8 - spread * 0.7)) : clamp((s - w0 - c.rnd * (1 - w0 - w)) / w); }
     if (c.ring <= fullRings && POPW && POPW[c.ring - 2]) { const w = POPW[c.ring - 2]; return clamp((s - (c.ring - 2) - c.rnd * (1 - w)) / w); }
     if (c.ring <= fullRings) return clamp((s - (c.ring - 2) - c.rnd * spread) / (1 - spread));
     // The outer fill ripples outward while the last real logos are still landing, so the wall opens straight into a
@@ -591,6 +591,7 @@
   const RISE_AT = 0.38, RISE_D = 0.95, riseEase = u => 0.5 - 0.5 * Math.cos(Math.PI * u);
   // The rise itself is handed to the browser's compositor when the opening starts: it then runs on its own, untouched by whatever the page is
   // busy with (the first logos being drawn). drawTitle keeps writing the same places underneath, so a frozen frame or a jump is exact.
+  const UP_S = () => vw < vh ? 0.6 : 0.8;          // the share of the first zoom out the title's move to the top takes
   let riseAnim = null;
   const stopRise = () => { if (riseAnim) { riseAnim.cancel(); riseAnim = null; } };
   function playRise(at) {
@@ -620,14 +621,16 @@
     const gap0 = Math.max(0, (cy + titleY * open) - topRef) / 2;    // half the room above the first logos, at the opening
     const yTitle0 = cy + (titleY - cam.y) * scale * bk - gap0 * k, yTitle = VIDEO || s > 0 ? yTitle0 : Math.round(yTitle0);   // rests on a whole pixel
     let y = cy + (yTitle - cy) * rise, sc = 1 + (k - 1) * rise;
-    // The first scroll move carries it up into its place at the top, at its title size, where it stays.
-    const up = inOut(clamp(s / 0.3));
+    // The first scroll move carries it up into its place at the top, at its title size, where it stays. On the page that takes most of the
+    // first zoom out, on the same soft ease as the opening's rise, straight from where it rests. It used to be done in the first third of the move, and followed the camera down a little on the way.
+    const up = VIDEO ? inOut(clamp(s / 0.3)) : riseEase(clamp(s / UP_S()));
+    if (!VIDEO && s > 0) { const S1 = scales[0] * FR.breath; y = Math.round(cyBase() + titleY * S1 - Math.max(0, (cyBase() + titleY * S1) - topRef) / 2); sc = 1; }
     y += (FR.slotY - y) * up; sc += (FR.slotFs / overFs - sc) * up;
     // Through the dive it rides the zoom up and off the top like part of the picture, while it fades, so the logos
     // rushing outward never pass under it.
     if (z > 0 && DIVE) { y = cy + ((y - DIVE.cy) / DIVE.S0 - cam.y) * scale; sc *= scale / DIVE.S0; }
     // Its own layer while it moves, so its letters glide as one image; drawn sharp again at its two resting places.
-    const moves = el < RISE_AT + RISE_D + 0.25 || (up > 0 && up < 1) || z > 0;   // from the first frame on, so it never changes layer mid-move
+    const moves = VIDEO ? (rise > 0 && rise < 1) || (up > 0 && up < 1) || z > 0 : up < 1 || z > 0;   // one layer from the first frame until it is in its place at the top
     overEl.style.willChange = moves ? 'transform' : 'auto';
     overEl.style.transform = `translate(-50%, calc(${y.toFixed(2)}px - 50%)) scale(${sc.toFixed(5)})`;
     return a;
@@ -706,7 +709,9 @@
   }
   // The brackets appear closed in the middle of the target logo and sweep outward: where they pass, the logo
   // is wiped away and the words show through.
-  const openOf = o => softBack(clamp((o - 0.08) / 0.62));
+  // On the page they open straight to their place and stop there: the old
+  // ease went a few pixels too far and came back in. The video keeps its settle.
+  const openOf = o => { const u = clamp((o - 0.08) / 0.62); return VIDEO ? softBack(u) : outCubic(u); };
   // The swap to the line and the brackets' wipe away run as one move: the swap speeds up and ends still moving, the wipe starts at speed and
   // eases out (both were eased in and out, so the motion came to a stop where they meet).
   const SW_R = 0.35, swapEase = u => u < SW_R ? u * u / (2 * SW_R) / (1 - SW_R / 2) : (u - SW_R / 2) / (1 - SW_R / 2);
@@ -1316,7 +1321,7 @@
   // notes layer) before the page moves to Matt's own site.
   {
     const q = new URLSearchParams(location.search);
-    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=12' }));
+    if (!q.has('clean') && !q.has('video')) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'review.js?v=13' }));
     else if (q.has('clean')) {
       const b = Object.assign(document.createElement('a'), { className: 'notes-toggle', textContent: 'Leave notes', title: 'Open the notes view: pause on any moment, mark it and write notes' });
       q.delete('clean'); b.href = location.pathname + (q.toString() ? '?' + q.toString() : '');
